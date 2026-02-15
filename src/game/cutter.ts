@@ -84,7 +84,7 @@ export function handleSwipe(swipeEvent: SwipeEvent): void {
       body.rigidBody.translation().z
     )
 
-    if (lineSegmentIntersectsSphere(startWorld, endWorld, fruitPos, 0.5)) {
+    if (lineSegmentIntersectsSphere(startWorld, endWorld, fruitPos, 0.8)) {
       hitBodies.push(body)
     }
   }

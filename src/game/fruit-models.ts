@@ -12,17 +12,17 @@ const FRUIT_CONFIGS: Record<FruitType, FruitConfig> = {
   apple: {
     color: 0xff3333,
     scale: 1.0,
-    geometry: () => new THREE.SphereGeometry(0.5, 16, 16),
+    geometry: () => new THREE.SphereGeometry(0.8, 16, 16),
   },
   orange: {
     color: 0xff8800,
     scale: 0.9,
-    geometry: () => new THREE.SphereGeometry(0.5, 16, 16),
+    geometry: () => new THREE.SphereGeometry(0.8, 16, 16),
   },
   watermelon: {
     color: 0x33aa33,
     scale: 1.5,
-    geometry: () => new THREE.SphereGeometry(0.5, 16, 16),
+    geometry: () => new THREE.SphereGeometry(0.8, 16, 16),
   },
   banana: {
     color: 0xffee00,
@@ -30,17 +30,17 @@ const FRUIT_CONFIGS: Record<FruitType, FruitConfig> = {
     geometry: () => {
       const curve = new THREE.QuadraticBezierCurve3(
         new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(0.3, 0.2, 0),
-        new THREE.Vector3(0.6, 0, 0)
+        new THREE.Vector3(0.5, 0.3, 0),
+        new THREE.Vector3(1.0, 0, 0)
       )
-      const tubeGeometry = new THREE.TubeGeometry(curve, 20, 0.15, 8, false)
+      const tubeGeometry = new THREE.TubeGeometry(curve, 20, 0.25, 8, false)
       return tubeGeometry
     },
   },
   pineapple: {
     color: 0xddaa00,
     scale: 1.1,
-    geometry: () => new THREE.CylinderGeometry(0.3, 0.4, 0.8, 8),
+    geometry: () => new THREE.CylinderGeometry(0.5, 0.65, 1.2, 8),
   },
 }
 

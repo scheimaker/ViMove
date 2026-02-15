@@ -28,8 +28,8 @@ export interface SpawnerConfig {
 }
 
 const DEFAULT_CONFIG: SpawnerConfig = {
-  spawnRate: 2000, // 1 fruit every 2 seconds
-  maxFruits: 10,
+  spawnRate: 1000, // 1 fruit every second
+  maxFruits: 15,
   spawnArea: {
     xMin: -5,
     xMax: 5,
