@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { initPoseCapture } from './core/pose-capture'
-import { update as updateMotionDetector, startCalibration, onSwipe } from './core/motion-detector'
+import { update as updateMotionDetector, startCalibration, onSwipe, isCalibrated } from './core/motion-detector'
 import type { SwipeEvent } from './core/types'
 import { preloadFruits } from './game/fruit-models'
 import { 
@@ -12,7 +12,8 @@ import {
 } from './game/physics'
 import { 
   initSpawner, 
-  startSpawning, 
+  startSpawning,
+  stopSpawning, 
   updateSpawner,
   removeFruit 
 } from './game/spawner'
@@ -33,16 +34,31 @@ import {
   loadHighScore,
   type ScoreState 
 } from './game/scoring'
-import { initUIOverlay, updateScore, updateCombo as updateComboUI, updateLives, showGameOver } from './game/ui-overlay'
+import { initUIOverlay, updateScore, updateCombo as updateComboUI, updateLives, showGameOver, hideGameOver, onRestart } from './game/ui-overlay'
 import { initParticles, createJuiceSplash, updateParticles } from './game/particles'
 import { initBladeTrail, updateBladeTrail } from './game/blade-trail'
 import { poseBuffer } from './core/pose-buffer'
+import { 
+  GameState,
+  transitionTo,
+  onStateEnter,
+  isInState
+} from './game/state-machine'
+import { 
+  initAudio, 
+  playSlice, 
+  playSplat, 
+  playMiss, 
+  playCombo,
+  playGameOver,
+  toggleMute 
+} from './game/audio'
 
 // ============================================================================
 // Game State
 // ============================================================================
 
-interface GameState {
+interface InternalGameState {
   isRunning: boolean
   lastFrameTime: number
   lastFpsUpdateTime: number
@@ -50,9 +66,11 @@ interface GameState {
   fps: number
   deltaTime: number
   scoreState: ScoreState
+  wasTracking: boolean
+  trackingLostTime: number
 }
 
-const gameState: GameState = {
+const gameState: InternalGameState = {
   isRunning: true,
   lastFrameTime: Date.now(),
   lastFpsUpdateTime: Date.now(),
@@ -60,6 +78,8 @@ const gameState: GameState = {
   fps: 0,
   deltaTime: 0,
   scoreState: initScoring(),
+  wasTracking: true,
+  trackingLostTime: 0,
 }
 
 // ============================================================================
@@ -69,6 +89,11 @@ const gameState: GameState = {
 const canvas = document.getElementById('canvas') as HTMLCanvasElement
 const fpsCounter = document.getElementById('fps-counter') as HTMLDivElement
 const swipeDebugCanvas = document.querySelector('[data-testid="swipe-debug"]') as HTMLCanvasElement
+const menuOverlay = document.getElementById('menu-overlay') as HTMLDivElement
+const menuHighScoreValue = document.getElementById('menu-high-score-value') as HTMLSpanElement
+const startBtn = document.getElementById('start-btn') as HTMLButtonElement
+const trackingLostOverlay = document.querySelector('[data-testid="tracking-lost"]') as HTMLDivElement
+const muteBtn = document.getElementById('mute-btn') as HTMLButtonElement
 
 if (swipeDebugCanvas) {
   swipeDebugCanvas.width = window.innerWidth
@@ -148,6 +173,38 @@ window.addEventListener('resize', () => {
 })
 
 // ============================================================================
+// Audio Mute Toggle (M key)
+// ============================================================================
+
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'm' || event.key === 'M') {
+    toggleMute()
+    updateMuteButtonState()
+  }
+})
+
+// Mute button click handler
+if (muteBtn) {
+  muteBtn.addEventListener('click', () => {
+    toggleMute()
+    updateMuteButtonState()
+  })
+}
+
+function updateMuteButtonState(): void {
+  if (!muteBtn) return
+  
+  const isMuted = (window as any).__audioMuted || false
+  if (isMuted) {
+    muteBtn.textContent = '🔇 Muted'
+    muteBtn.classList.add('muted')
+  } else {
+    muteBtn.textContent = '🔊 Sound'
+    muteBtn.classList.remove('muted')
+  }
+}
+
+// ============================================================================
 // Game Loop (Fixed Timestep: 50ms = 20 FPS target)
 // ============================================================================
 
@@ -189,23 +246,63 @@ const FRUIT_COLORS: Record<string, number> = {
 }
 
 function update(dt: number) {
-  gameState.scoreState = updateCombo(gameState.scoreState, dt)
+  updateMotionDetector()
 
-  stepPhysics(dt)
-
-  const activeBodies = getActiveBodies()
-  updateSpawner(activeBodies)
-
-  checkDroppedFruits()
-
-  const removedBodies = cleanupOffscreenBodies(-10)
-  for (const body of removedBodies) {
-    removeFruit(body, scene)
+  if (isInState(GameState.CALIBRATION) && isCalibrated()) {
+    transitionTo(GameState.PLAYING)
   }
 
-  updateMotionDetector()
-  updateParticles(dt)
+  if (isInState(GameState.PLAYING) && gameState.scoreState.gameOver) {
+    transitionTo(GameState.GAME_OVER)
+  }
 
+  if (isInState(GameState.PLAYING)) {
+    handleTrackingState()
+  }
+
+  if (isInState(GameState.PLAYING)) {
+    gameState.scoreState = updateCombo(gameState.scoreState, dt)
+
+    stepPhysics(dt)
+
+    const activeBodies = getActiveBodies()
+    updateSpawner(activeBodies)
+
+    checkDroppedFruits()
+
+    const removedBodies = cleanupOffscreenBodies(-10)
+    for (const body of removedBodies) {
+      removeFruit(body, scene)
+    }
+  }
+
+  if (isInState(GameState.PLAYING)) {
+    updateParticles(dt)
+    updateBladeTrailFromPose()
+  } else {
+    updateBladeTrail(null)
+  }
+}
+
+function handleTrackingState(): void {
+  const isTracking = poseBuffer.isTracking()
+  
+  if (!isTracking && gameState.wasTracking) {
+    console.log('[Game] Tracking lost - pausing spawning')
+    stopSpawning()
+    showTrackingLost()
+    gameState.trackingLostTime = Date.now()
+  } else if (isTracking && !gameState.wasTracking) {
+    const lostDuration = Date.now() - gameState.trackingLostTime
+    console.log(`[Game] Tracking regained after ${lostDuration}ms - resuming spawning`)
+    startSpawning()
+    hideTrackingLost()
+  }
+  
+  gameState.wasTracking = isTracking
+}
+
+function updateBladeTrailFromPose(): void {
   const pose = poseBuffer.getLatest()
   if (pose && pose.landmarks[16]) {
     const wrist = pose.landmarks[16]
@@ -258,8 +355,11 @@ async function init() {
   initUIOverlay()
   initParticles(scene)
   initBladeTrail(scene)
+  initAudio()
 
   gameState.scoreState.highScore = loadHighScore()
+
+  setupStateMachineTransitions()
 
   console.log('[Init] Loading fruit models...')
   await preloadFruits()
@@ -273,43 +373,12 @@ async function init() {
     console.log('[Init] Physics ready')
     
     initSpawner(scene)
-    startSpawning()
-    console.log('[Init] Spawner started')
+    console.log('[Init] Spawner initialized')
 
     initCutter(scene, camera)
     console.log('[Init] Cutter initialized')
 
-    onCut((event) => {
-      console.log('[Game] Cut:', event.fruitType)
-      gameState.scoreState = recordCut(gameState.scoreState, 1)
-      
-      const displayScore = gameState.scoreState.score
-      updateScore(displayScore)
-      updateComboUI(gameState.scoreState.combo)
-      
-      if (gameState.scoreState.score > gameState.scoreState.highScore) {
-        gameState.scoreState.highScore = gameState.scoreState.score
-        saveHighScore(gameState.scoreState.score)
-      }
-
-      const color = FRUIT_COLORS[event.fruitType] || 0xffffff
-      createJuiceSplash(event.position, color)
-    })
-
-    onMiss((event) => {
-      console.log('[Game] Miss at:', event.position)
-    })
-
-    onDropped((event) => {
-      console.log('[Game] Dropped:', event.fruitType)
-      gameState.scoreState = recordDrop(gameState.scoreState)
-      updateLives(gameState.scoreState.lives)
-      
-      if (gameState.scoreState.gameOver) {
-        console.log('[Game] GAME OVER! Final score:', gameState.scoreState.score)
-        showGameOver(gameState.scoreState.score, gameState.scoreState.highScore)
-      }
-    })
+    setupGameCallbacks()
   } else {
     console.error('[Init] Physics initialization failed')
   }
@@ -320,17 +389,101 @@ async function init() {
     console.log('[Init] Pose capture ready')
 
     onSwipe((event: SwipeEvent) => {
-      console.log('[Game] Swipe detected:', event)
-      handleSwipe(event)
+      if (isInState(GameState.PLAYING)) {
+        console.log('[Game] Swipe detected:', event)
+        handleSwipe(event)
+      }
     })
 
-    setTimeout(() => {
-      console.log('[Init] Starting calibration...')
-      startCalibration()
-    }, 2000)
+    transitionTo(GameState.MENU)
   } catch (error) {
     console.error('[Init] Pose capture initialization failed:', error)
   }
+}
+
+function setupStateMachineTransitions(): void {
+  onStateEnter(GameState.MENU, () => {
+    console.log('[StateMachine] Entered MENU state')
+    showMenu()
+    if (menuHighScoreValue) {
+      menuHighScoreValue.textContent = String(gameState.scoreState.highScore)
+    }
+  })
+
+  onStateEnter(GameState.CALIBRATION, () => {
+    console.log('[StateMachine] Entered CALIBRATION state')
+    hideMenu()
+    hideGameOver()
+    resetGameState()
+    startCalibration()
+  })
+
+  onStateEnter(GameState.PLAYING, () => {
+    console.log('[StateMachine] Entered PLAYING state')
+    startSpawning()
+    gameState.wasTracking = true
+  })
+
+  onStateEnter(GameState.GAME_OVER, () => {
+    console.log('[StateMachine] Entered GAME_OVER state')
+    stopSpawning()
+    showGameOver(gameState.scoreState.score, gameState.scoreState.highScore)
+    playGameOver()
+  })
+
+  startBtn?.addEventListener('click', () => {
+    console.log('[UI] Start button clicked')
+    transitionTo(GameState.CALIBRATION)
+  })
+
+  onRestart(() => {
+    console.log('[UI] Restart button clicked')
+    transitionTo(GameState.CALIBRATION)
+  })
+}
+
+function setupGameCallbacks(): void {
+  onCut((event) => {
+    if (!isInState(GameState.PLAYING)) return
+
+    console.log('[Game] Cut:', event.fruitType)
+    gameState.scoreState = recordCut(gameState.scoreState, 1)
+    
+    const displayScore = gameState.scoreState.score
+    updateScore(displayScore)
+    updateComboUI(gameState.scoreState.combo)
+    
+    if (gameState.scoreState.score > gameState.scoreState.highScore) {
+      gameState.scoreState.highScore = gameState.scoreState.score
+      saveHighScore(gameState.scoreState.score)
+    }
+
+    const color = FRUIT_COLORS[event.fruitType] || 0xffffff
+    createJuiceSplash(event.position, color)
+
+    // Play audio effects
+    playSlice()
+    playSplat()
+
+    // Play combo sound if combo increased
+    if (gameState.scoreState.combo > 1) {
+      playCombo()
+    }
+  })
+
+  onMiss((event) => {
+    if (!isInState(GameState.PLAYING)) return
+    console.log('[Game] Miss at:', event.position)
+    playMiss()
+  })
+
+  onDropped((event) => {
+    if (!isInState(GameState.PLAYING)) return
+    
+    console.log('[Game] Dropped:', event.fruitType)
+    gameState.scoreState = recordDrop(gameState.scoreState)
+    updateLives(gameState.scoreState.lives)
+  })
 }
 
 function showAssetsLoaded(): void {
@@ -345,6 +498,39 @@ function showPhysicsReady(): void {
   if (element) {
     ;(element as HTMLElement).style.display = 'block'
   }
+}
+
+function showTrackingLost(): void {
+  if (trackingLostOverlay) {
+    trackingLostOverlay.style.display = 'block'
+  }
+}
+
+function hideTrackingLost(): void {
+  if (trackingLostOverlay) {
+    trackingLostOverlay.style.display = 'none'
+  }
+}
+
+function showMenu(): void {
+  if (menuOverlay) {
+    menuOverlay.style.display = 'flex'
+  }
+}
+
+function hideMenu(): void {
+  if (menuOverlay) {
+    menuOverlay.style.display = 'none'
+  }
+}
+
+function resetGameState(): void {
+  gameState.scoreState = initScoring()
+  gameState.scoreState.highScore = loadHighScore()
+  updateScore(0)
+  updateComboUI(0)
+  updateLives(gameState.scoreState.lives)
+  hideGameOver()
 }
 
 init()

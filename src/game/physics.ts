@@ -64,8 +64,8 @@ export function createFruitBody(
 
   const rigidBody = world.createRigidBody(rigidBodyDesc)
 
-  // Create sphere collider (radius 1.44 matches fruit scale)
-  const colliderDesc = RAPIER.ColliderDesc.ball(1.44)
+  // Create sphere collider (radius 2.0 matches fruit scale)
+  const colliderDesc = RAPIER.ColliderDesc.ball(2.0)
   const collider = world.createCollider(colliderDesc, rigidBody)
 
   const physicsBody: PhysicsBody = {
