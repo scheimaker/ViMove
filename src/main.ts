@@ -2,7 +2,20 @@ import * as THREE from 'three'
 import { initPoseCapture } from './core/pose-capture'
 import { update as updateMotionDetector, startCalibration, onSwipe } from './core/motion-detector'
 import type { SwipeEvent } from './core/types'
-import { preloadFruits, getFruitMesh, getRandomFruitType } from './game/fruit-models'
+import { preloadFruits } from './game/fruit-models'
+import { 
+  initPhysics, 
+  stepPhysics, 
+  cleanupOffscreenBodies, 
+  getActiveBodies,
+  isPhysicsReady 
+} from './game/physics'
+import { 
+  initSpawner, 
+  startSpawning, 
+  updateSpawner,
+  removeFruit 
+} from './game/spawner'
 
 // ============================================================================
 // Game State
@@ -54,8 +67,6 @@ camera.position.z = 5
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
 renderer.setSize(window.innerWidth, window.innerHeight)
 renderer.setPixelRatio(window.devicePixelRatio)
-
-let testFruit: THREE.Group | null = null
 
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.6)
 scene.add(ambientLight)
@@ -143,10 +154,16 @@ function gameLoop() {
   updateFpsCounter()
 }
 
-function update(_dt: number) {
-  if (testFruit) {
-    testFruit.rotation.x += 0.01
-    testFruit.rotation.y += 0.01
+function update(dt: number) {
+  stepPhysics(dt)
+
+  const activeBodies = getActiveBodies()
+  updateSpawner(activeBodies)
+
+  const removedBodies = cleanupOffscreenBodies(-10)
+  for (const body of removedBodies) {
+    removeFruit(body, scene)
+    console.log(`[Game] Removed off-screen fruit: ${body.fruitType}`)
   }
 
   updateMotionDetector()
@@ -185,12 +202,21 @@ async function init() {
 
   console.log('[Init] Loading fruit models...')
   await preloadFruits()
-
-  testFruit = getFruitMesh(getRandomFruitType())
-  scene.add(testFruit)
-  console.log('[Init] Test fruit added to scene')
-
   showAssetsLoaded()
+
+  console.log('[Init] Initializing physics...')
+  await initPhysics()
+  
+  if (isPhysicsReady()) {
+    showPhysicsReady()
+    console.log('[Init] Physics ready')
+    
+    initSpawner(scene)
+    startSpawning()
+    console.log('[Init] Spawner started')
+  } else {
+    console.error('[Init] Physics initialization failed')
+  }
 
   console.log('[Init] Initializing pose capture...')
   try {
@@ -212,6 +238,13 @@ async function init() {
 
 function showAssetsLoaded(): void {
   const element = document.querySelector('[data-testid="assets-loaded"]')
+  if (element) {
+    ;(element as HTMLElement).style.display = 'block'
+  }
+}
+
+function showPhysicsReady(): void {
+  const element = document.querySelector('[data-testid="physics-ready"]')
   if (element) {
     ;(element as HTMLElement).style.display = 'block'
   }
