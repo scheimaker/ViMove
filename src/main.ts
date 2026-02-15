@@ -23,7 +23,8 @@ import {
   checkDroppedFruits,
   onCut,
   onMiss,
-  onDropped
+  onDropped,
+  checkFingerCollision
 } from './game/cutter'
 import { 
   initScoring, 
@@ -313,6 +314,11 @@ function updateBladeTrailFromPose(): void {
         0
       )
       updateBladeTrail(worldPos)
+      
+      // Direct finger collision check (like open source fruit-ninja)
+      if (isInState(GameState.PLAYING)) {
+        checkFingerCollision(finger.x, finger.y)
+      }
     } else {
       updateBladeTrail(null)
     }

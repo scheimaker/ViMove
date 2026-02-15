@@ -5,6 +5,12 @@ import { getFruitHalves } from './fruit-models'
 
 const USE_2D_DETECTION = true
 
+// Frame-to-frame collision detection (like open source fruit-ninja)
+let prevFingerX = 0
+let prevFingerY = 0
+const MIN_MOVE_SPEED = 0.04  // Like open source
+const SLICE_DISTANCE = 5     // Like open source
+
 export interface CutEvent {
   fruitType: string
   position: THREE.Vector3
@@ -65,6 +71,59 @@ function emitDroppedEvent(event: DroppedEvent): void {
   for (const listener of droppedEventListeners) {
     listener(event)
   }
+}
+
+export function checkFingerCollision(fingerX: number, fingerY: number): void {
+  if (!scene || !camera) return
+  
+  const now = Date.now()
+  
+  // Calculate frame-to-frame speed
+  const dx = fingerX - prevFingerX
+  const dy = fingerY - prevFingerY
+  const moveSpeed = Math.sqrt(dx * dx + dy * dy)
+  
+  // Only check collision if finger moved enough
+  if (moveSpeed < MIN_MOVE_SPEED) {
+    prevFingerX = fingerX
+    prevFingerY = fingerY
+    return
+  }
+  
+  // Convert finger position to world coordinates
+  const worldX = (fingerX * 20) - 10
+  const worldY = (0.5 - fingerY) * 15
+  
+  const activeBodies = getActiveBodies()
+  
+  for (const body of activeBodies) {
+    if (body.fruitType.includes('half')) continue
+    
+    const translation = body.rigidBody.translation()
+    const fruitX = translation.x
+    const fruitY = translation.y
+    
+    // Simple 2D distance check
+    const distX = fruitX - worldX
+    const distY = fruitY - worldY
+    const distance = Math.sqrt(distX * distX + distY * distY)
+    
+    if (distance < SLICE_DISTANCE) {
+      // Create a fake swipe event for cutFruit
+      const fakeSwipe: SwipeEvent = {
+        startPos: { x: fingerX, y: fingerY },
+        endPos: { x: fingerX, y: fingerY },
+        velocity: moveSpeed,
+        direction: 0,
+        hand: 'right',
+        timestamp: now
+      }
+      cutFruit(body, fakeSwipe)
+    }
+  }
+  
+  prevFingerX = fingerX
+  prevFingerY = fingerY
 }
 
 export function handleSwipe(swipeEvent: SwipeEvent): void {
