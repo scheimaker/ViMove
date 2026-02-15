@@ -92,6 +92,20 @@
         display: none;
       }
 
+      [data-testid="assets-loaded"] {
+        position: fixed;
+        top: 100px;
+        left: 10px;
+        background: rgba(0, 200, 255, 0.8);
+        color: #000;
+        font-family: 'Courier New', monospace;
+        font-size: 12px;
+        padding: 6px 10px;
+        border-radius: 4px;
+        z-index: 1000;
+        display: none;
+      }
+
       [data-testid="camera-error"] {
         position: fixed;
         top: 50%;
@@ -174,6 +188,7 @@
     <div id="fps-counter" data-testid="fps">FPS: 0</div>
     <div data-testid="pose-latency">Pose: 0ms</div>
     <div data-testid="pose-ready">TRACKING</div>
+    <div data-testid="assets-loaded">ASSETS LOADED</div>
     <div data-testid="camera-error">Camera Error</div>
     <div data-testid="tracking-lost">Move into frame</div>
     

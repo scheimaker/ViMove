@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { initPoseCapture } from './core/pose-capture'
 import { update as updateMotionDetector, startCalibration, onSwipe } from './core/motion-detector'
 import type { SwipeEvent } from './core/types'
+import { preloadFruits, getFruitMesh, getRandomFruitType } from './game/fruit-models'
 
 // ============================================================================
 // Game State
@@ -54,16 +55,15 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
 renderer.setSize(window.innerWidth, window.innerHeight)
 renderer.setPixelRatio(window.devicePixelRatio)
 
-// Test Cube
-const geometry = new THREE.BoxGeometry(2, 2, 2)
-const material = new THREE.MeshBasicMaterial({ color: 0x00ff00 })
-const cube = new THREE.Mesh(geometry, material)
-scene.add(cube)
+let testFruit: THREE.Group | null = null
 
-// Lighting (for future use)
-const light = new THREE.DirectionalLight(0xffffff, 1)
-light.position.set(5, 5, 5)
-scene.add(light)
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.6)
+scene.add(ambientLight)
+
+const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8)
+directionalLight.position.set(5, 5, 5)
+directionalLight.castShadow = true
+scene.add(directionalLight)
 
 // ============================================================================
 // WebGL Context Handlers
@@ -144,8 +144,10 @@ function gameLoop() {
 }
 
 function update(_dt: number) {
-  cube.rotation.x += 0.01
-  cube.rotation.y += 0.01
+  if (testFruit) {
+    testFruit.rotation.x += 0.01
+    testFruit.rotation.y += 0.01
+  }
 
   updateMotionDetector()
 }
@@ -181,6 +183,15 @@ async function init() {
 
   gameLoop()
 
+  console.log('[Init] Loading fruit models...')
+  await preloadFruits()
+
+  testFruit = getFruitMesh(getRandomFruitType())
+  scene.add(testFruit)
+  console.log('[Init] Test fruit added to scene')
+
+  showAssetsLoaded()
+
   console.log('[Init] Initializing pose capture...')
   try {
     await initPoseCapture()
@@ -196,6 +207,13 @@ async function init() {
     }, 2000)
   } catch (error) {
     console.error('[Init] Pose capture initialization failed:', error)
+  }
+}
+
+function showAssetsLoaded(): void {
+  const element = document.querySelector('[data-testid="assets-loaded"]')
+  if (element) {
+    ;(element as HTMLElement).style.display = 'block'
   }
 }
 
