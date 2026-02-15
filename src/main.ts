@@ -48,7 +48,6 @@ import {
   initAudio, 
   playSlice, 
   playSplat, 
-  playMiss, 
   playCombo,
   playGameOver,
   toggleMute 
@@ -304,12 +303,13 @@ function handleTrackingState(): void {
 
 function updateBladeTrailFromPose(): void {
   const pose = poseBuffer.getLatest()
-  if (pose && pose.landmarks[16]) {
-    const wrist = pose.landmarks[16]
-    if (wrist.visibility && wrist.visibility > 0.5) {
+  const RIGHT_INDEX_FINGER = 20
+  if (pose && pose.landmarks[RIGHT_INDEX_FINGER]) {
+    const finger = pose.landmarks[RIGHT_INDEX_FINGER]
+    if (finger.visibility && finger.visibility > 0.5) {
       const worldPos = new THREE.Vector3(
-        (wrist.x * 2 - 1) * 10,
-        (0.5 - wrist.y) * 10,
+        (finger.x * 2 - 1) * 10,
+        (0.5 - finger.y) * 10,
         0
       )
       updateBladeTrail(worldPos)
