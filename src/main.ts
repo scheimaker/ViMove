@@ -474,7 +474,7 @@ function setupGameCallbacks(): void {
   onMiss((event) => {
     if (!isInState(GameState.PLAYING)) return
     console.log('[Game] Miss at:', event.position)
-    playMiss()
+    // playMiss() // Disabled - too annoying when detection is sensitive
   })
 
   onDropped((event) => {

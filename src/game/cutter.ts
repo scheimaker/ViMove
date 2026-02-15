@@ -188,7 +188,12 @@ function checkCollision2D(
 }
 
 function screenToWorld(screenPos: { x: number; y: number }, camera: THREE.Camera): THREE.Vector3 {
-  const vector = new THREE.Vector3(screenPos.x, screenPos.y, 0.5)
+  // Convert from normalized coordinates [0, 1] to NDC [-1, 1]
+  // screenPos comes from MediaPipe (0-1 range), need to convert to Three.js NDC
+  const ndcX = screenPos.x * 2 - 1
+  const ndcY = -(screenPos.y * 2 - 1) // Flip Y: screen Y goes down, NDC Y goes up
+  
+  const vector = new THREE.Vector3(ndcX, ndcY, 0.5)
 
   vector.unproject(camera)
 
