@@ -12,17 +12,17 @@ const FRUIT_CONFIGS: Record<FruitType, FruitConfig> = {
   apple: {
     color: 0xff3333,
     scale: 1.0,
-    geometry: () => new THREE.SphereGeometry(2.0, 16, 16),
+    geometry: () => new THREE.SphereGeometry(1.4, 16, 16),
   },
   orange: {
     color: 0xff8800,
     scale: 0.9,
-    geometry: () => new THREE.SphereGeometry(2.0, 16, 16),
+    geometry: () => new THREE.SphereGeometry(1.4, 16, 16),
   },
   watermelon: {
     color: 0x33aa33,
     scale: 1.5,
-    geometry: () => new THREE.SphereGeometry(2.0, 16, 16),
+    geometry: () => new THREE.SphereGeometry(1.4, 16, 16),
   },
   banana: {
     color: 0xffee00,
