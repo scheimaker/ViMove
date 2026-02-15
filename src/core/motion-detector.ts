@@ -3,7 +3,7 @@ import type { SwipeEvent, Vector2D, WristHistory, CalibrationData, NormalizedLan
 
 const HISTORY_SIZE = 10
 const VELOCITY_THRESHOLD = 0.006
-const DIRECTION_CONSISTENCY_FRAMES = 2
+const DIRECTION_CONSISTENCY_FRAMES = 3
 const DIRECTION_CONE_DEGREES = 75
 const DEBOUNCE_MS = 150
 const CALIBRATION_DURATION_MS = 3000
