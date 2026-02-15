@@ -105,11 +105,13 @@ export function stepPhysics(_deltaTime: number): void {
   world.step()
 
   // Sync Three.js mesh positions with Rapier3D bodies
+  // Clamp Z to 0 to maintain 2D plane for fruit cutting detection
   for (const body of activeBodies) {
     const translation = body.rigidBody.translation()
     const rotation = body.rigidBody.rotation()
 
-    body.mesh.position.set(translation.x, translation.y, translation.z)
+    // Clamp Z position to 0 to keep fruits on 2D plane
+    body.mesh.position.set(translation.x, translation.y, 0)
     body.mesh.quaternion.set(rotation.x, rotation.y, rotation.z, rotation.w)
   }
 }

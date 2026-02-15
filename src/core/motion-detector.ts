@@ -8,8 +8,8 @@ const DIRECTION_CONE_DEGREES = 50
 const DEBOUNCE_MS = 150
 const CALIBRATION_DURATION_MS = 3000
 
-const LEFT_WRIST_INDEX = 15
-const RIGHT_WRIST_INDEX = 16
+const LEFT_INDEX_FINGER_INDEX = 19
+const RIGHT_INDEX_FINGER_INDEX = 20
 const LEFT_SHOULDER_INDEX = 11
 const RIGHT_SHOULDER_INDEX = 12
 const LEFT_HIP_INDEX = 23
@@ -18,8 +18,8 @@ const LEFT_ANKLE_INDEX = 27
 const RIGHT_ANKLE_INDEX = 28
 
 interface MotionDetectorState {
-  leftWristHistory: WristHistory[]
-  rightWristHistory: WristHistory[]
+  leftFingerHistory: WristHistory[]
+  rightFingerHistory: WristHistory[]
   lastSwipeTime: number
   calibration: CalibrationData
   calibrationStartTime: number
@@ -28,8 +28,8 @@ interface MotionDetectorState {
 }
 
 const state: MotionDetectorState = {
-  leftWristHistory: [],
-  rightWristHistory: [],
+  leftFingerHistory: [],
+  rightFingerHistory: [],
   lastSwipeTime: 0,
   calibration: {
     bodyHeight: 1.0,
@@ -64,20 +64,20 @@ export function update(): void {
     return
   }
 
-  const leftWrist = poseData.landmarks[LEFT_WRIST_INDEX]
-  const rightWrist = poseData.landmarks[RIGHT_WRIST_INDEX]
+  const leftFinger = poseData.landmarks[LEFT_INDEX_FINGER_INDEX]
+  const rightFinger = poseData.landmarks[RIGHT_INDEX_FINGER_INDEX]
 
-  if (leftWrist && leftWrist.visibility && leftWrist.visibility > 0.5) {
-    updateWristHistory(state.leftWristHistory, leftWrist, poseData.timestamp)
-    const swipe = detectSwipe(state.leftWristHistory, 'left')
+  if (leftFinger && leftFinger.visibility && leftFinger.visibility > 0.5) {
+    updateFingerHistory(state.leftFingerHistory, leftFinger, poseData.timestamp)
+    const swipe = detectSwipe(state.leftFingerHistory, 'left')
     if (swipe) {
       emitSwipe(swipe)
     }
   }
 
-  if (rightWrist && rightWrist.visibility && rightWrist.visibility > 0.5) {
-    updateWristHistory(state.rightWristHistory, rightWrist, poseData.timestamp)
-    const swipe = detectSwipe(state.rightWristHistory, 'right')
+  if (rightFinger && rightFinger.visibility && rightFinger.visibility > 0.5) {
+    updateFingerHistory(state.rightFingerHistory, rightFinger, poseData.timestamp)
+    const swipe = detectSwipe(state.rightFingerHistory, 'right')
     if (swipe) {
       emitSwipe(swipe)
     }
@@ -115,8 +115,8 @@ function updateCalibration(landmarks: NormalizedLandmark[]): void {
   }
 }
 
-function updateWristHistory(history: WristHistory[], wrist: NormalizedLandmark, timestamp: number): void {
-  const normalized = normalizePosition({ x: wrist.x, y: wrist.y })
+function updateFingerHistory(history: WristHistory[], finger: NormalizedLandmark, timestamp: number): void {
+  const normalized = normalizePosition({ x: finger.x, y: finger.y })
 
   history.push({
     position: normalized,
