@@ -52,13 +52,14 @@ export function recordCut(state: ScoreState, multiCut: number): ScoreState {
 export function recordDrop(state: ScoreState): ScoreState {
   if (state.gameOver) return state
 
-  const newLives = state.lives - 1
+  // Lives system disabled - game no longer ends when fruits are dropped
+  // This allows continuous play while detection accuracy is being tuned
   return {
     ...state,
-    lives: newLives,
+    // lives: state.lives - 1,  // DISABLED
     combo: 0,
     comboTimer: 0,
-    gameOver: newLives <= 0,
+    gameOver: false,  // NEVER trigger game over from drops
   }
 }
 
