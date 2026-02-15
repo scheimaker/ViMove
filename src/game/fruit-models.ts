@@ -8,23 +8,21 @@ interface FruitConfig {
   geometry: () => THREE.BufferGeometry
 }
 
-// Base radius increased from 0.8 to 2.0 to match open-source Fruit Ninja implementations
-// Reference: collidingScopes/fruit-ninja uses 1.8-2.0 radius fruits
 const FRUIT_CONFIGS: Record<FruitType, FruitConfig> = {
   apple: {
     color: 0xff3333,
     scale: 1.0,
-    geometry: () => new THREE.SphereGeometry(2.0, 16, 16),
+    geometry: () => new THREE.SphereGeometry(1.2, 16, 16),
   },
   orange: {
     color: 0xff8800,
     scale: 0.9,
-    geometry: () => new THREE.SphereGeometry(2.0, 16, 16),
+    geometry: () => new THREE.SphereGeometry(1.2, 16, 16),
   },
   watermelon: {
     color: 0x33aa33,
     scale: 1.5,
-    geometry: () => new THREE.SphereGeometry(2.0, 16, 16),
+    geometry: () => new THREE.SphereGeometry(1.2, 16, 16),
   },
   banana: {
     color: 0xffee00,
@@ -35,16 +33,14 @@ const FRUIT_CONFIGS: Record<FruitType, FruitConfig> = {
         new THREE.Vector3(0.5, 0.3, 0),
         new THREE.Vector3(1.0, 0, 0)
       )
-      // Tube radius scaled proportionally: 0.25/0.8*2.0 = 0.625
-      const tubeGeometry = new THREE.TubeGeometry(curve, 20, 0.625, 8, false)
+      const tubeGeometry = new THREE.TubeGeometry(curve, 20, 0.375, 8, false)
       return tubeGeometry
     },
   },
   pineapple: {
     color: 0xddaa00,
     scale: 1.1,
-    // Cylinder dimensions scaled proportionally: 0.5→1.25, 0.65→1.625, 1.2→3.0
-    geometry: () => new THREE.CylinderGeometry(1.25, 1.625, 3.0, 8),
+    geometry: () => new THREE.CylinderGeometry(0.75, 0.975, 1.8, 8),
   },
 }
 

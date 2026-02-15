@@ -84,10 +84,7 @@ export function handleSwipe(swipeEvent: SwipeEvent): void {
       body.rigidBody.translation().z
     )
 
-    // Detection radius increased from 0.8 to 5.0 for forgiving gameplay
-    // Reference: collidingScopes/fruit-ninja uses distance < 5 for slice detection
-    // This is 2.5x the fruit radius (2.0), making it much easier to hit fruits
-    if (lineSegmentIntersectsSphere(startWorld, endWorld, fruitPos, 5.0)) {
+    if (lineSegmentIntersectsSphere(startWorld, endWorld, fruitPos, 3.0)) {
       hitBodies.push(body)
     }
   }
