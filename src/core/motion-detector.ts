@@ -1,0 +1,306 @@
+import { poseBuffer } from './pose-buffer'
+import type { SwipeEvent, Vector2D, WristHistory, CalibrationData, NormalizedLandmark } from './types'
+
+const HISTORY_SIZE = 10
+const VELOCITY_THRESHOLD = 0.02
+const DIRECTION_CONSISTENCY_FRAMES = 5
+const DIRECTION_CONE_DEGREES = 45
+const DEBOUNCE_MS = 200
+const CALIBRATION_DURATION_MS = 3000
+
+const LEFT_WRIST_INDEX = 15
+const RIGHT_WRIST_INDEX = 16
+const LEFT_SHOULDER_INDEX = 11
+const RIGHT_SHOULDER_INDEX = 12
+const LEFT_HIP_INDEX = 23
+const RIGHT_HIP_INDEX = 24
+const LEFT_ANKLE_INDEX = 27
+const RIGHT_ANKLE_INDEX = 28
+
+interface MotionDetectorState {
+  leftWristHistory: WristHistory[]
+  rightWristHistory: WristHistory[]
+  lastSwipeTime: number
+  calibration: CalibrationData
+  calibrationStartTime: number
+  isCalibrating: boolean
+  swipeCallbacks: Array<(event: SwipeEvent) => void>
+}
+
+const state: MotionDetectorState = {
+  leftWristHistory: [],
+  rightWristHistory: [],
+  lastSwipeTime: 0,
+  calibration: {
+    bodyHeight: 1.0,
+    shoulderWidth: 0.5,
+    hipHeight: 0.5,
+    isCalibrated: false,
+  },
+  calibrationStartTime: 0,
+  isCalibrating: false,
+  swipeCallbacks: [],
+}
+
+export function startCalibration(): void {
+  state.isCalibrating = true
+  state.calibrationStartTime = Date.now()
+  console.log('[MotionDetector] Calibration started')
+  showCalibrationUI()
+}
+
+export function update(): void {
+  const poseData = poseBuffer.getLatest()
+  if (!poseData || !poseBuffer.isTracking()) {
+    return
+  }
+
+  if (state.isCalibrating) {
+    updateCalibration(poseData.landmarks)
+    return
+  }
+
+  if (!state.calibration.isCalibrated) {
+    return
+  }
+
+  const leftWrist = poseData.landmarks[LEFT_WRIST_INDEX]
+  const rightWrist = poseData.landmarks[RIGHT_WRIST_INDEX]
+
+  if (leftWrist && leftWrist.visibility && leftWrist.visibility > 0.5) {
+    updateWristHistory(state.leftWristHistory, leftWrist, poseData.timestamp)
+    const swipe = detectSwipe(state.leftWristHistory, 'left')
+    if (swipe) {
+      emitSwipe(swipe)
+    }
+  }
+
+  if (rightWrist && rightWrist.visibility && rightWrist.visibility > 0.5) {
+    updateWristHistory(state.rightWristHistory, rightWrist, poseData.timestamp)
+    const swipe = detectSwipe(state.rightWristHistory, 'right')
+    if (swipe) {
+      emitSwipe(swipe)
+    }
+  }
+}
+
+function updateCalibration(landmarks: NormalizedLandmark[]): void {
+  const elapsed = Date.now() - state.calibrationStartTime
+
+  if (elapsed >= CALIBRATION_DURATION_MS) {
+    const leftShoulder = landmarks[LEFT_SHOULDER_INDEX]
+    const rightShoulder = landmarks[RIGHT_SHOULDER_INDEX]
+    const leftHip = landmarks[LEFT_HIP_INDEX]
+    const rightHip = landmarks[RIGHT_HIP_INDEX]
+    const leftAnkle = landmarks[LEFT_ANKLE_INDEX]
+    const rightAnkle = landmarks[RIGHT_ANKLE_INDEX]
+
+    if (leftShoulder && rightShoulder && leftHip && rightHip && leftAnkle && rightAnkle) {
+      const shoulderMidY = (leftShoulder.y + rightShoulder.y) / 2
+      const ankleMidY = (leftAnkle.y + rightAnkle.y) / 2
+      const hipMidY = (leftHip.y + rightHip.y) / 2
+
+      state.calibration.bodyHeight = Math.abs(ankleMidY - shoulderMidY)
+      state.calibration.shoulderWidth = Math.abs(rightShoulder.x - leftShoulder.x)
+      state.calibration.hipHeight = Math.abs(hipMidY - ankleMidY)
+      state.calibration.isCalibrated = true
+      state.isCalibrating = false
+
+      console.log('[MotionDetector] Calibration complete:', state.calibration)
+      hideCalibrationUI()
+      showCalibrationComplete()
+    }
+  } else {
+    updateCalibrationProgress(elapsed / CALIBRATION_DURATION_MS)
+  }
+}
+
+function updateWristHistory(history: WristHistory[], wrist: NormalizedLandmark, timestamp: number): void {
+  const normalized = normalizePosition({ x: wrist.x, y: wrist.y })
+
+  history.push({
+    position: normalized,
+    timestamp,
+  })
+
+  if (history.length > HISTORY_SIZE) {
+    history.shift()
+  }
+}
+
+function normalizePosition(pos: Vector2D): Vector2D {
+  const bodyHeight = state.calibration.bodyHeight || 1.0
+  return {
+    x: pos.x / bodyHeight,
+    y: pos.y / bodyHeight,
+  }
+}
+
+function detectSwipe(history: WristHistory[], hand: 'left' | 'right'): SwipeEvent | null {
+  if (history.length < DIRECTION_CONSISTENCY_FRAMES) {
+    return null
+  }
+
+  const now = Date.now()
+  if (now - state.lastSwipeTime < DEBOUNCE_MS) {
+    return null
+  }
+
+  const recentHistory = history.slice(-DIRECTION_CONSISTENCY_FRAMES)
+  const velocities: number[] = []
+  const directions: number[] = []
+
+  for (let i = 1; i < recentHistory.length; i++) {
+    const prev = recentHistory[i - 1]
+    const curr = recentHistory[i]
+
+    const dx = curr.position.x - prev.position.x
+    const dy = curr.position.y - prev.position.y
+    const dt = (curr.timestamp - prev.timestamp) / 1000
+
+    if (dt === 0) continue
+
+    const velocity = Math.sqrt(dx * dx + dy * dy) / dt
+    const direction = Math.atan2(dy, dx) * (180 / Math.PI)
+
+    velocities.push(velocity)
+    directions.push(direction)
+  }
+
+  if (velocities.length === 0) {
+    return null
+  }
+
+  const avgVelocity = velocities.reduce((a, b) => a + b, 0) / velocities.length
+
+  if (avgVelocity < VELOCITY_THRESHOLD) {
+    return null
+  }
+
+  const isDirectionConsistent = checkDirectionConsistency(directions)
+  if (!isDirectionConsistent) {
+    return null
+  }
+
+  const avgDirection = directions.reduce((a, b) => a + b, 0) / directions.length
+  const startPos = history[0].position
+  const endPos = history[history.length - 1].position
+
+  return {
+    startPos,
+    endPos,
+    velocity: avgVelocity,
+    direction: avgDirection,
+    hand,
+    timestamp: now,
+  }
+}
+
+function checkDirectionConsistency(directions: number[]): boolean {
+  if (directions.length < 2) return false
+
+  const firstDir = directions[0]
+
+  for (let i = 1; i < directions.length; i++) {
+    const diff = Math.abs(angleDifference(firstDir, directions[i]))
+    if (diff > DIRECTION_CONE_DEGREES) {
+      return false
+    }
+  }
+
+  return true
+}
+
+function angleDifference(a: number, b: number): number {
+  let diff = b - a
+  while (diff > 180) diff -= 360
+  while (diff < -180) diff += 360
+  return diff
+}
+
+function emitSwipe(swipe: SwipeEvent): void {
+  state.lastSwipeTime = swipe.timestamp
+  console.log('[MotionDetector] Swipe detected:', swipe)
+
+  for (const callback of state.swipeCallbacks) {
+    callback(swipe)
+  }
+
+  renderSwipeDebug(swipe)
+}
+
+export function onSwipe(callback: (event: SwipeEvent) => void): void {
+  state.swipeCallbacks.push(callback)
+}
+
+function showCalibrationUI(): void {
+  const element = document.querySelector('[data-testid="calibration-overlay"]')
+  if (element) {
+    ;(element as HTMLElement).style.display = 'block'
+  }
+}
+
+function hideCalibrationUI(): void {
+  const element = document.querySelector('[data-testid="calibration-overlay"]')
+  if (element) {
+    ;(element as HTMLElement).style.display = 'none'
+  }
+}
+
+function updateCalibrationProgress(progress: number): void {
+  const element = document.querySelector('[data-testid="calibration-progress"]')
+  if (element) {
+    const remaining = Math.ceil((1 - progress) * (CALIBRATION_DURATION_MS / 1000))
+    element.textContent = `Stand still... ${remaining}s`
+  }
+}
+
+function showCalibrationComplete(): void {
+  const element = document.querySelector('[data-testid="calibration-complete"]')
+  if (element) {
+    ;(element as HTMLElement).style.display = 'block'
+    setTimeout(() => {
+      ;(element as HTMLElement).style.display = 'none'
+    }, 2000)
+  }
+}
+
+function renderSwipeDebug(swipe: SwipeEvent): void {
+  const debugElement = document.querySelector('[data-testid="swipe-debug"]')
+  if (!debugElement) return
+
+  const canvas = debugElement as HTMLCanvasElement
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+
+  const startX = swipe.startPos.x * canvas.width
+  const startY = swipe.startPos.y * canvas.height
+  const endX = swipe.endPos.x * canvas.width
+  const endY = swipe.endPos.y * canvas.height
+
+  ctx.strokeStyle = swipe.hand === 'left' ? '#00FF00' : '#FF00FF'
+  ctx.lineWidth = 4
+  ctx.beginPath()
+  ctx.moveTo(startX, startY)
+  ctx.lineTo(endX, endY)
+  ctx.stroke()
+
+  ctx.fillStyle = ctx.strokeStyle
+  ctx.beginPath()
+  ctx.arc(endX, endY, 8, 0, 2 * Math.PI)
+  ctx.fill()
+
+  setTimeout(() => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+  }, 500)
+}
+
+export function getCalibrationData(): CalibrationData {
+  return state.calibration
+}
+
+export function isCalibrated(): boolean {
+  return state.calibration.isCalibrated
+}

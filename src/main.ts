@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { initPoseCapture } from './core/pose-capture'
+import { update as updateMotionDetector, startCalibration, onSwipe } from './core/motion-detector'
+import type { SwipeEvent } from './core/types'
 
 // ============================================================================
 // Game State
@@ -29,6 +31,12 @@ const gameState: GameState = {
 
 const canvas = document.getElementById('canvas') as HTMLCanvasElement
 const fpsCounter = document.getElementById('fps-counter') as HTMLDivElement
+const swipeDebugCanvas = document.querySelector('[data-testid="swipe-debug"]') as HTMLCanvasElement
+
+if (swipeDebugCanvas) {
+  swipeDebugCanvas.width = window.innerWidth
+  swipeDebugCanvas.height = window.innerHeight
+}
 
 // Scene, Camera, Renderer
 const scene = new THREE.Scene()
@@ -136,9 +144,10 @@ function gameLoop() {
 }
 
 function update(_dt: number) {
-  // Rotate cube
   cube.rotation.x += 0.01
   cube.rotation.y += 0.01
+
+  updateMotionDetector()
 }
 
 function render() {
@@ -176,6 +185,15 @@ async function init() {
   try {
     await initPoseCapture()
     console.log('[Init] Pose capture ready')
+
+    onSwipe((event: SwipeEvent) => {
+      console.log('[Game] Swipe detected:', event)
+    })
+
+    setTimeout(() => {
+      console.log('[Init] Starting calibration...')
+      startCalibration()
+    }, 2000)
   } catch (error) {
     console.error('[Init] Pose capture initialization failed:', error)
   }

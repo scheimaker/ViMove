@@ -24,3 +24,29 @@ export interface PoseBufferState {
   lastUpdate: number
   isTracking: boolean
 }
+
+export interface Vector2D {
+  x: number
+  y: number
+}
+
+export interface SwipeEvent {
+  startPos: Vector2D
+  endPos: Vector2D
+  velocity: number
+  direction: number
+  hand: 'left' | 'right'
+  timestamp: number
+}
+
+export interface CalibrationData {
+  bodyHeight: number
+  shoulderWidth: number
+  hipHeight: number
+  isCalibrated: boolean
+}
+
+export interface WristHistory {
+  position: Vector2D
+  timestamp: number
+}
