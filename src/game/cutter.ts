@@ -1,0 +1,209 @@
+import * as THREE from 'three'
+import type { SwipeEvent } from '../core/types'
+import { getActiveBodies, removeBody, createFruitBody, type PhysicsBody } from './physics'
+import { getFruitHalves } from './fruit-models'
+
+export interface CutEvent {
+  fruitType: string
+  position: THREE.Vector3
+  direction: THREE.Vector3
+  velocity: number
+}
+
+export interface MissEvent {
+  position: THREE.Vector3
+}
+
+export interface DroppedEvent {
+  fruitType: string
+}
+
+type CutEventCallback = (event: CutEvent) => void
+type MissEventCallback = (event: MissEvent) => void
+type DroppedEventCallback = (event: DroppedEvent) => void
+
+const cutEventListeners: CutEventCallback[] = []
+const missEventListeners: MissEventCallback[] = []
+const droppedEventListeners: DroppedEventCallback[] = []
+
+let scene: THREE.Scene | null = null
+let camera: THREE.Camera | null = null
+
+export function initCutter(threeScene: THREE.Scene, threeCamera: THREE.Camera): void {
+  scene = threeScene
+  camera = threeCamera
+  console.log('[Cutter] Initialized')
+}
+
+export function onCut(callback: CutEventCallback): void {
+  cutEventListeners.push(callback)
+}
+
+export function onMiss(callback: MissEventCallback): void {
+  missEventListeners.push(callback)
+}
+
+export function onDropped(callback: DroppedEventCallback): void {
+  droppedEventListeners.push(callback)
+}
+
+function emitCutEvent(event: CutEvent): void {
+  for (const listener of cutEventListeners) {
+    listener(event)
+  }
+}
+
+function emitMissEvent(event: MissEvent): void {
+  for (const listener of missEventListeners) {
+    listener(event)
+  }
+}
+
+function emitDroppedEvent(event: DroppedEvent): void {
+  for (const listener of droppedEventListeners) {
+    listener(event)
+  }
+}
+
+export function handleSwipe(swipeEvent: SwipeEvent): void {
+  if (!scene || !camera) {
+    console.error('[Cutter] Scene or camera not initialized')
+    return
+  }
+
+  const startWorld = screenToWorld(swipeEvent.startPos, camera)
+  const endWorld = screenToWorld(swipeEvent.endPos, camera)
+
+  const activeBodies = getActiveBodies()
+  const hitBodies: PhysicsBody[] = []
+
+  for (const body of activeBodies) {
+    const fruitPos = new THREE.Vector3(
+      body.rigidBody.translation().x,
+      body.rigidBody.translation().y,
+      body.rigidBody.translation().z
+    )
+
+    if (lineSegmentIntersectsSphere(startWorld, endWorld, fruitPos, 0.5)) {
+      hitBodies.push(body)
+    }
+  }
+
+  if (hitBodies.length > 0) {
+    for (const body of hitBodies) {
+      cutFruit(body, swipeEvent)
+    }
+  } else {
+    emitMissEvent({ position: endWorld })
+    console.log('[Cutter] Miss - no fruit hit')
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.vibrate) {
+    if (hitBodies.length > 0) {
+      navigator.vibrate(50)
+    }
+  }
+}
+
+function cutFruit(body: PhysicsBody, swipeEvent: SwipeEvent): void {
+  if (!scene) return
+
+  const fruitPos = new THREE.Vector3(
+    body.rigidBody.translation().x,
+    body.rigidBody.translation().y,
+    body.rigidBody.translation().z
+  )
+
+  scene.remove(body.mesh)
+  removeBody(body)
+
+  const [leftHalf, rightHalf] = getFruitHalves(body.fruitType as any)
+
+  const cutDirection = new THREE.Vector3()
+    .subVectors(
+      screenToWorld(swipeEvent.endPos, camera!),
+      screenToWorld(swipeEvent.startPos, camera!)
+    )
+    .normalize()
+
+  const perpendicular = new THREE.Vector3(-cutDirection.y, cutDirection.x, 0).normalize()
+
+  const separationSpeed = 3.0
+  const leftVelocity = perpendicular.clone().multiplyScalar(separationSpeed)
+  const rightVelocity = perpendicular.clone().multiplyScalar(-separationSpeed)
+
+  const angularVel = new THREE.Vector3(
+    (Math.random() - 0.5) * 4,
+    (Math.random() - 0.5) * 4,
+    (Math.random() - 0.5) * 4
+  )
+
+  createFruitBody(leftHalf, `${body.fruitType}-half-left`, fruitPos, leftVelocity, angularVel)
+  createFruitBody(rightHalf, `${body.fruitType}-half-right`, fruitPos, rightVelocity, angularVel)
+
+  scene.add(leftHalf)
+  scene.add(rightHalf)
+
+  emitCutEvent({
+    fruitType: body.fruitType,
+    position: fruitPos.clone(),
+    direction: cutDirection.clone(),
+    velocity: swipeEvent.velocity,
+  })
+
+  console.log(`[Cutter] Cut ${body.fruitType} at (${fruitPos.x.toFixed(2)}, ${fruitPos.y.toFixed(2)})`)
+}
+
+export function checkDroppedFruits(): void {
+  const activeBodies = getActiveBodies()
+
+  for (const body of activeBodies) {
+    const y = body.rigidBody.translation().y
+
+    if (y < -10 && !body.fruitType.includes('half')) {
+      emitDroppedEvent({ fruitType: body.fruitType })
+      console.log(`[Cutter] Dropped ${body.fruitType}`)
+    }
+  }
+}
+
+function screenToWorld(screenPos: { x: number; y: number }, camera: THREE.Camera): THREE.Vector3 {
+  const vector = new THREE.Vector3(screenPos.x, screenPos.y, 0.5)
+
+  vector.unproject(camera)
+
+  if (camera instanceof THREE.PerspectiveCamera) {
+    const dir = vector.sub(camera.position).normalize()
+    const distance = -camera.position.z / dir.z
+    return camera.position.clone().add(dir.multiplyScalar(distance))
+  }
+
+  return vector
+}
+
+function lineSegmentIntersectsSphere(
+  lineStart: THREE.Vector3,
+  lineEnd: THREE.Vector3,
+  sphereCenter: THREE.Vector3,
+  sphereRadius: number
+): boolean {
+  const lineDir = new THREE.Vector3().subVectors(lineEnd, lineStart)
+  const lineLength = lineDir.length()
+
+  if (lineLength === 0) {
+    return lineStart.distanceTo(sphereCenter) <= sphereRadius
+  }
+
+  lineDir.normalize()
+
+  const toSphere = new THREE.Vector3().subVectors(sphereCenter, lineStart)
+  const projection = toSphere.dot(lineDir)
+
+  const clampedProjection = Math.max(0, Math.min(lineLength, projection))
+
+  const closestPoint = lineStart.clone().add(lineDir.multiplyScalar(clampedProjection))
+
+  const distance = closestPoint.distanceTo(sphereCenter)
+
+  return distance <= sphereRadius
+}

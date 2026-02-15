@@ -16,6 +16,14 @@ import {
   updateSpawner,
   removeFruit 
 } from './game/spawner'
+import {
+  initCutter,
+  handleSwipe,
+  checkDroppedFruits,
+  onCut,
+  onMiss,
+  onDropped
+} from './game/cutter'
 
 // ============================================================================
 // Game State
@@ -160,10 +168,11 @@ function update(dt: number) {
   const activeBodies = getActiveBodies()
   updateSpawner(activeBodies)
 
+  checkDroppedFruits()
+
   const removedBodies = cleanupOffscreenBodies(-10)
   for (const body of removedBodies) {
     removeFruit(body, scene)
-    console.log(`[Game] Removed off-screen fruit: ${body.fruitType}`)
   }
 
   updateMotionDetector()
@@ -214,6 +223,21 @@ async function init() {
     initSpawner(scene)
     startSpawning()
     console.log('[Init] Spawner started')
+
+    initCutter(scene, camera)
+    console.log('[Init] Cutter initialized')
+
+    onCut((event) => {
+      console.log('[Game] Cut:', event.fruitType)
+    })
+
+    onMiss((event) => {
+      console.log('[Game] Miss at:', event.position)
+    })
+
+    onDropped((event) => {
+      console.log('[Game] Dropped:', event.fruitType)
+    })
   } else {
     console.error('[Init] Physics initialization failed')
   }
@@ -225,6 +249,7 @@ async function init() {
 
     onSwipe((event: SwipeEvent) => {
       console.log('[Game] Swipe detected:', event)
+      handleSwipe(event)
     })
 
     setTimeout(() => {
