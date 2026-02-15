@@ -24,6 +24,19 @@ import {
   onMiss,
   onDropped
 } from './game/cutter'
+import { 
+  initScoring, 
+  recordCut, 
+  recordDrop, 
+  updateCombo,
+  saveHighScore,
+  loadHighScore,
+  type ScoreState 
+} from './game/scoring'
+import { initUIOverlay, updateScore, updateCombo as updateComboUI, updateLives, showGameOver } from './game/ui-overlay'
+import { initParticles, createJuiceSplash, updateParticles } from './game/particles'
+import { initBladeTrail, updateBladeTrail } from './game/blade-trail'
+import { poseBuffer } from './core/pose-buffer'
 
 // ============================================================================
 // Game State
@@ -36,6 +49,7 @@ interface GameState {
   frameCount: number
   fps: number
   deltaTime: number
+  scoreState: ScoreState
 }
 
 const gameState: GameState = {
@@ -45,6 +59,7 @@ const gameState: GameState = {
   frameCount: 0,
   fps: 0,
   deltaTime: 0,
+  scoreState: initScoring(),
 }
 
 // ============================================================================
@@ -76,13 +91,16 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
 renderer.setSize(window.innerWidth, window.innerHeight)
 renderer.setPixelRatio(window.devicePixelRatio)
 
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.6)
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.4)
 scene.add(ambientLight)
 
-const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8)
-directionalLight.position.set(5, 5, 5)
-directionalLight.castShadow = true
-scene.add(directionalLight)
+const keyLight = new THREE.DirectionalLight(0xffffff, 0.8)
+keyLight.position.set(0, 10, 10)
+scene.add(keyLight)
+
+const rimLight = new THREE.DirectionalLight(0x88ccff, 0.4)
+rimLight.position.set(0, 5, -10)
+scene.add(rimLight)
 
 // ============================================================================
 // WebGL Context Handlers
@@ -162,7 +180,17 @@ function gameLoop() {
   updateFpsCounter()
 }
 
+const FRUIT_COLORS: Record<string, number> = {
+  apple: 0xff3333,
+  orange: 0xff8800,
+  watermelon: 0x33aa33,
+  banana: 0xffee00,
+  pineapple: 0xddaa00,
+}
+
 function update(dt: number) {
+  gameState.scoreState = updateCombo(gameState.scoreState, dt)
+
   stepPhysics(dt)
 
   const activeBodies = getActiveBodies()
@@ -176,6 +204,24 @@ function update(dt: number) {
   }
 
   updateMotionDetector()
+  updateParticles(dt)
+
+  const pose = poseBuffer.getLatest()
+  if (pose && pose.landmarks[16]) {
+    const wrist = pose.landmarks[16]
+    if (wrist.visibility && wrist.visibility > 0.5) {
+      const worldPos = new THREE.Vector3(
+        (wrist.x * 2 - 1) * 10,
+        (0.5 - wrist.y) * 10,
+        0
+      )
+      updateBladeTrail(worldPos)
+    } else {
+      updateBladeTrail(null)
+    }
+  } else {
+    updateBladeTrail(null)
+  }
 }
 
 function render() {
@@ -209,6 +255,12 @@ async function init() {
 
   gameLoop()
 
+  initUIOverlay()
+  initParticles(scene)
+  initBladeTrail(scene)
+
+  gameState.scoreState.highScore = loadHighScore()
+
   console.log('[Init] Loading fruit models...')
   await preloadFruits()
   showAssetsLoaded()
@@ -229,6 +281,19 @@ async function init() {
 
     onCut((event) => {
       console.log('[Game] Cut:', event.fruitType)
+      gameState.scoreState = recordCut(gameState.scoreState, 1)
+      
+      const displayScore = gameState.scoreState.score
+      updateScore(displayScore)
+      updateComboUI(gameState.scoreState.combo)
+      
+      if (gameState.scoreState.score > gameState.scoreState.highScore) {
+        gameState.scoreState.highScore = gameState.scoreState.score
+        saveHighScore(gameState.scoreState.score)
+      }
+
+      const color = FRUIT_COLORS[event.fruitType] || 0xffffff
+      createJuiceSplash(event.position, color)
     })
 
     onMiss((event) => {
@@ -237,6 +302,13 @@ async function init() {
 
     onDropped((event) => {
       console.log('[Game] Dropped:', event.fruitType)
+      gameState.scoreState = recordDrop(gameState.scoreState)
+      updateLives(gameState.scoreState.lives)
+      
+      if (gameState.scoreState.gameOver) {
+        console.log('[Game] GAME OVER! Final score:', gameState.scoreState.score)
+        showGameOver(gameState.scoreState.score, gameState.scoreState.highScore)
+      }
     })
   } else {
     console.error('[Init] Physics initialization failed')
