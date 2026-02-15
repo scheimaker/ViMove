@@ -1,0 +1,176 @@
+import * as THREE from 'three'
+
+// ============================================================================
+// Game State
+// ============================================================================
+
+interface GameState {
+  isRunning: boolean
+  lastFrameTime: number
+  lastFpsUpdateTime: number
+  frameCount: number
+  fps: number
+  deltaTime: number
+}
+
+const gameState: GameState = {
+  isRunning: true,
+  lastFrameTime: Date.now(),
+  lastFpsUpdateTime: Date.now(),
+  frameCount: 0,
+  fps: 0,
+  deltaTime: 0,
+}
+
+// ============================================================================
+// Three.js Scene Setup
+// ============================================================================
+
+const canvas = document.getElementById('canvas') as HTMLCanvasElement
+const fpsCounter = document.getElementById('fps-counter') as HTMLDivElement
+
+// Scene, Camera, Renderer
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0x1a1a1a)
+
+const camera = new THREE.PerspectiveCamera(
+  75,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  1000
+)
+camera.position.z = 5
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
+renderer.setSize(window.innerWidth, window.innerHeight)
+renderer.setPixelRatio(window.devicePixelRatio)
+
+// Test Cube
+const geometry = new THREE.BoxGeometry(2, 2, 2)
+const material = new THREE.MeshBasicMaterial({ color: 0x00ff00 })
+const cube = new THREE.Mesh(geometry, material)
+scene.add(cube)
+
+// Lighting (for future use)
+const light = new THREE.DirectionalLight(0xffffff, 1)
+light.position.set(5, 5, 5)
+scene.add(light)
+
+// ============================================================================
+// WebGL Context Handlers
+// ============================================================================
+
+canvas.addEventListener('webglcontextlost', (event: Event) => {
+  event.preventDefault()
+  console.warn('[WebGL] Context lost')
+  gameState.isRunning = false
+})
+
+canvas.addEventListener('webglcontextrestored', () => {
+  console.log('[WebGL] Context restored')
+  gameState.isRunning = true
+  gameState.lastFrameTime = Date.now()
+})
+
+// ============================================================================
+// Visibility Change Handler
+// ============================================================================
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    console.log('[Game] Tab hidden - pausing game loop')
+    gameState.isRunning = false
+  } else {
+    console.log('[Game] Tab visible - resuming game loop')
+    gameState.isRunning = true
+    gameState.lastFrameTime = Date.now()
+  }
+})
+
+// ============================================================================
+// Window Resize Handler
+// ============================================================================
+
+window.addEventListener('resize', () => {
+  const width = window.innerWidth
+  const height = window.innerHeight
+
+  camera.aspect = width / height
+  camera.updateProjectionMatrix()
+
+  renderer.setSize(width, height)
+})
+
+// ============================================================================
+// Game Loop (Fixed Timestep: 50ms = 20 FPS target)
+// ============================================================================
+
+const FIXED_TIMESTEP = 50 // milliseconds (20 FPS design target)
+let accumulator = 0
+
+function gameLoop() {
+  requestAnimationFrame(gameLoop)
+
+  if (!gameState.isRunning) {
+    return
+  }
+
+  const now = Date.now()
+  const deltaTime = now - gameState.lastFrameTime
+  gameState.lastFrameTime = now
+
+  accumulator += deltaTime
+
+  // Fixed timestep updates
+  while (accumulator >= FIXED_TIMESTEP) {
+    update(FIXED_TIMESTEP / 1000) // Convert to seconds
+    accumulator -= FIXED_TIMESTEP
+  }
+
+  // Render
+  render()
+
+  // Update FPS counter
+  updateFpsCounter()
+}
+
+function update(_dt: number) {
+  // Rotate cube
+  cube.rotation.x += 0.01
+  cube.rotation.y += 0.01
+}
+
+function render() {
+  renderer.render(scene, camera)
+}
+
+function updateFpsCounter() {
+  gameState.frameCount++
+
+  const now = Date.now()
+  const elapsed = now - gameState.lastFpsUpdateTime
+
+  // Update FPS every 500ms
+  if (elapsed >= 500) {
+    gameState.fps = Math.round((gameState.frameCount * 1000) / elapsed)
+    gameState.frameCount = 0
+    gameState.lastFpsUpdateTime = now
+    fpsCounter.textContent = `FPS: ${gameState.fps}`
+  }
+}
+
+// ============================================================================
+// Initialization
+// ============================================================================
+
+function init() {
+  console.log('[Init] ViMove - Fruit Ninja with Pose Estimation')
+  console.log('[Init] Canvas:', canvas.width, 'x', canvas.height)
+  console.log('[Init] WebGL Renderer:', renderer.getContext().getParameter(renderer.getContext().VERSION))
+  console.log('[Init] Starting game loop...')
+
+  gameLoop()
+}
+
+// Start the game
+init()

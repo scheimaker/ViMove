@@ -1,0 +1,28 @@
+{
+  "name": "vimove",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "lint": "eslint src --ext .ts,.tsx",
+    "format": "prettier --write src"
+  },
+  "dependencies": {
+    "three": "^0.128.0",
+    "@dimforge/rapier3d-compat": "^0.11.2",
+    "howler": "^2.2.4"
+  },
+  "devDependencies": {
+    "@types/three": "^0.128.0",
+    "@types/node": "^20.10.6",
+    "typescript": "^5.3.3",
+    "vite": "^5.0.8",
+    "@vitejs/plugin-basic-ssl": "^1.0.1",
+    "eslint": "^8.56.0",
+    "@typescript-eslint/eslint-plugin": "^6.17.0",
+    "@typescript-eslint/parser": "^6.17.0",
+    "prettier": "^3.1.1"
+  }
+}

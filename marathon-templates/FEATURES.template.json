@@ -1,0 +1,61 @@
+{
+  "_marathon_meta": {
+    "project_name": "{{PROJECT_NAME}}",
+    "created_at": "{{TIMESTAMP}}",
+    "created_by": "marathon-init",
+    "version": "1.0.0",
+    "total_features": 0,
+    "completed_features": 0,
+    "blocked_features": 0,
+    "description": "Feature list for marathon project. DO NOT manually edit 'passes' field — only the orchestrator updates feature status after verification."
+  },
+  "_priority_guide": {
+    "P0_foundation": "Infrastructure, project setup, core architecture — MUST be done first",
+    "P1_core": "Core features that define the product — the MVP",
+    "P2_enhancement": "Important but not launch-blocking features",
+    "P3_polish": "Nice-to-have, UX improvements, optimizations"
+  },
+  "features": [
+    {
+      "id": "F001",
+      "category": "foundation",
+      "priority": "P0",
+      "title": "Example: Project scaffolding and base configuration",
+      "description": "Set up the project structure, install dependencies, configure build tools, linting, and formatting.",
+      "acceptance_criteria": [
+        "Project builds successfully with no errors",
+        "Linter runs with zero warnings on initial code",
+        "Dev server starts and serves a basic page",
+        "All config files (tsconfig, eslint, prettier, etc.) are in place"
+      ],
+      "dependencies": [],
+      "estimated_complexity": "low",
+      "passes": false,
+      "blocked": false,
+      "blocked_reason": null,
+      "implemented_in_session": null,
+      "notes": null
+    },
+    {
+      "id": "F002",
+      "category": "core",
+      "priority": "P1",
+      "title": "Example: User authentication flow",
+      "description": "Implement login, signup, and logout with JWT-based authentication.",
+      "acceptance_criteria": [
+        "User can create an account with email and password",
+        "User can log in and receive a JWT token",
+        "User can log out and token is invalidated",
+        "Protected routes reject unauthenticated requests with 401",
+        "Password is hashed with bcrypt, never stored in plaintext"
+      ],
+      "dependencies": ["F001"],
+      "estimated_complexity": "medium",
+      "passes": false,
+      "blocked": false,
+      "blocked_reason": null,
+      "implemented_in_session": null,
+      "notes": null
+    }
+  ]
+}

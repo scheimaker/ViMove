@@ -1,0 +1,63 @@
+{
+  "_marathon_meta": {
+    "project_name": "{{PROJECT_NAME}}",
+    "created_at": "{{TIMESTAMP}}",
+    "version": "1.0.0",
+    "description": "Session-by-session progress log for marathon project. Each session appends its entry — NEVER delete previous entries."
+  },
+  "project_status": {
+    "phase": "initialization",
+    "health": "healthy",
+    "total_features": 0,
+    "completed_features": 0,
+    "blocked_features": 0,
+    "completion_percentage": 0,
+    "last_updated": "{{TIMESTAMP}}"
+  },
+  "current_work": {
+    "active_feature": null,
+    "started_at": null,
+    "attempt_count": 0,
+    "notes": null
+  },
+  "sessions": [
+    {
+      "session_number": 0,
+      "timestamp_start": "{{TIMESTAMP}}",
+      "timestamp_end": null,
+      "phase": "initialization",
+      "actions": [
+        "Created MARATHON-FEATURES.json with {{N}} features",
+        "Created MARATHON-PROGRESS.json",
+        "Created marathon-init.sh",
+        "Initial git commit"
+      ],
+      "features_completed": [],
+      "features_attempted": [],
+      "features_blocked": [],
+      "health_check_start": "N/A (initialization)",
+      "health_check_end": "passed",
+      "issues_discovered": [],
+      "issues_resolved": [],
+      "git_commits": [
+        "{{COMMIT_HASH}} - marathon: initial project setup",
+        "{{COMMIT_HASH}} - marathon: add orchestration artifacts"
+      ],
+      "next_recommended": {
+        "feature": "F001",
+        "reason": "Foundation feature with no dependencies — must be built first"
+      },
+      "notes": "Marathon initialized. All {{N}} features cataloged. Ready for implementation."
+    }
+  ],
+  "known_issues": [],
+  "blocked_features_log": [],
+  "architecture_decisions": [
+    {
+      "decision": "Example: Use JWT for authentication",
+      "reason": "Stateless, scalable, works with our API-first architecture",
+      "decided_in_session": 0,
+      "alternatives_considered": ["Session-based auth", "OAuth only"]
+    }
+  ]
+}
