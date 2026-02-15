@@ -87,11 +87,11 @@ export function handleSwipe(swipeEvent: SwipeEvent): void {
     )
 
     if (USE_2D_DETECTION) {
-      if (checkCollision2D(endWorld.x, endWorld.y, fruitPos, 5.0)) {
+      if (checkCollision2D(endWorld.x, endWorld.y, fruitPos, 4.0)) {
         hitBodies.push(body)
       }
     } else {
-      if (lineSegmentIntersectsSphere(startWorld, endWorld, fruitPos, 3.5)) {
+      if (lineSegmentIntersectsSphere(startWorld, endWorld, fruitPos, 3.0)) {
         hitBodies.push(body)
       }
     }
