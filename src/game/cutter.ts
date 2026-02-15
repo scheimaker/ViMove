@@ -3,6 +3,8 @@ import type { SwipeEvent } from '../core/types'
 import { getActiveBodies, removeBody, createFruitBody, type PhysicsBody } from './physics'
 import { getFruitHalves } from './fruit-models'
 
+const USE_2D_DETECTION = true
+
 export interface CutEvent {
   fruitType: string
   position: THREE.Vector3
@@ -84,8 +86,14 @@ export function handleSwipe(swipeEvent: SwipeEvent): void {
       body.rigidBody.translation().z
     )
 
-    if (lineSegmentIntersectsSphere(startWorld, endWorld, fruitPos, 3.0)) {
-      hitBodies.push(body)
+    if (USE_2D_DETECTION) {
+      if (checkCollision2D(endWorld.x, endWorld.y, fruitPos, 4.0)) {
+        hitBodies.push(body)
+      }
+    } else {
+      if (lineSegmentIntersectsSphere(startWorld, endWorld, fruitPos, 3.0)) {
+        hitBodies.push(body)
+      }
     }
   }
 
@@ -165,6 +173,18 @@ export function checkDroppedFruits(): void {
       console.log(`[Cutter] Dropped ${body.fruitType}`)
     }
   }
+}
+
+function checkCollision2D(
+  fingerX: number,
+  fingerY: number,
+  fruitPos: THREE.Vector3,
+  threshold: number
+): boolean {
+  const dx = fruitPos.x - fingerX
+  const dy = fruitPos.y - fingerY
+  const distance = Math.sqrt(dx * dx + dy * dy)
+  return distance < threshold
 }
 
 function screenToWorld(screenPos: { x: number; y: number }, camera: THREE.Camera): THREE.Vector3 {
