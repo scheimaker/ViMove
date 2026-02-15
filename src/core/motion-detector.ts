@@ -2,9 +2,9 @@ import { poseBuffer } from './pose-buffer'
 import type { SwipeEvent, Vector2D, WristHistory, CalibrationData, NormalizedLandmark } from './types'
 
 const HISTORY_SIZE = 10
-const VELOCITY_THRESHOLD = 0.006
+const VELOCITY_THRESHOLD = 0.01
 const DIRECTION_CONSISTENCY_FRAMES = 3
-const DIRECTION_CONE_DEGREES = 75
+const DIRECTION_CONE_DEGREES = 60
 const DEBOUNCE_MS = 150
 const CALIBRATION_DURATION_MS = 3000
 
