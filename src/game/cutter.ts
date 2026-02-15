@@ -91,8 +91,10 @@ export function checkFingerCollision(fingerX: number, fingerY: number): void {
   }
   
   // Convert finger position to world coordinates
-  const worldX = (fingerX * 20) - 10
-  const worldY = (0.5 - fingerY) * 15
+  // Match fruit spawn range: x from -5 to +5
+  const worldX = (fingerX * 10) - 5
+  // Match fruit height range: y from about -5 to +7
+  const worldY = (0.5 - fingerY) * 12
   
   const activeBodies = getActiveBodies()
   
