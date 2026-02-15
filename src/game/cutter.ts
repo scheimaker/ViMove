@@ -80,10 +80,11 @@ export function handleSwipe(swipeEvent: SwipeEvent): void {
   const hitBodies: PhysicsBody[] = []
 
   for (const body of activeBodies) {
+    const translation = body.rigidBody.translation()
     const fruitPos = new THREE.Vector3(
-      body.rigidBody.translation().x,
-      body.rigidBody.translation().y,
-      body.rigidBody.translation().z
+      translation.x,
+      translation.y,
+      0  // FORCE Z=0 for 2D plane detection
     )
 
     if (USE_2D_DETECTION) {
@@ -116,10 +117,11 @@ export function handleSwipe(swipeEvent: SwipeEvent): void {
 function cutFruit(body: PhysicsBody, swipeEvent: SwipeEvent): void {
   if (!scene) return
 
+  const translation = body.rigidBody.translation()
   const fruitPos = new THREE.Vector3(
-    body.rigidBody.translation().x,
-    body.rigidBody.translation().y,
-    body.rigidBody.translation().z
+    translation.x,
+    translation.y,
+    0  // FORCE Z=0 for 2D plane detection
   )
 
   scene.remove(body.mesh)
