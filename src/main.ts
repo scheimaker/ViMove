@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { initPoseCapture } from './core/pose-capture'
 
 // ============================================================================
 // Game State
@@ -163,14 +164,21 @@ function updateFpsCounter() {
 // Initialization
 // ============================================================================
 
-function init() {
+async function init() {
   console.log('[Init] ViMove - Fruit Ninja with Pose Estimation')
   console.log('[Init] Canvas:', canvas.width, 'x', canvas.height)
   console.log('[Init] WebGL Renderer:', renderer.getContext().getParameter(renderer.getContext().VERSION))
   console.log('[Init] Starting game loop...')
 
   gameLoop()
+
+  console.log('[Init] Initializing pose capture...')
+  try {
+    await initPoseCapture()
+    console.log('[Init] Pose capture ready')
+  } catch (error) {
+    console.error('[Init] Pose capture initialization failed:', error)
+  }
 }
 
-// Start the game
 init()
