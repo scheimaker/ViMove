@@ -4,6 +4,7 @@ import { getActiveBodies, removeBody, createFruitBody, type PhysicsBody } from '
 import { getFruitHalves } from './fruit-models'
 
 const USE_2D_DETECTION = true
+const BLADE_TIP_OFFSET = 0.95  // Blade tip is 0.95 units in front of finger
 
 // Frame-to-frame collision detection (like open source fruit-ninja)
 let prevFingerX = 0
@@ -325,13 +326,14 @@ export function checkDualBladeCollision(
   let leftHit = false
   let rightHit = false
 
-  const leftWorldX = (leftFingerX * 10) - 5
-  const leftWorldY = (0.5 - leftFingerY) * 12
-  const rightWorldX = (rightFingerX * 10) - 5
-  const rightWorldY = (0.5 - rightFingerY) * 12
+  // Convert finger positions to BLADE TIP world coordinates
+  const leftTipX = (leftFingerX * 10) - 5 + BLADE_TIP_OFFSET
+  const leftTipY = (0.5 - leftFingerY) * 12
+  const rightTipX = (rightFingerX * 10) - 5 + BLADE_TIP_OFFSET
+  const rightTipY = (0.5 - rightFingerY) * 12
 
   const activeBodies = getActiveBodies()
-  const HIT_DISTANCE = 3.5
+  const HIT_DISTANCE = 2.0
 
   for (const body of activeBodies) {
     if (body.fruitType.includes('half')) continue
@@ -342,8 +344,8 @@ export function checkDualBladeCollision(
 
     if (!leftHit && leftSpeed > MIN_SPEED) {
       const dist = Math.sqrt(
-        Math.pow(fruitX - leftWorldX, 2) +
-        Math.pow(fruitY - leftWorldY, 2)
+        Math.pow(fruitX - leftTipX, 2) +
+        Math.pow(fruitY - leftTipY, 2)
       )
       if (dist < HIT_DISTANCE) {
         const fakeSwipe: SwipeEvent = {
@@ -361,8 +363,8 @@ export function checkDualBladeCollision(
 
     if (!rightHit && rightSpeed > MIN_SPEED) {
       const dist = Math.sqrt(
-        Math.pow(fruitX - rightWorldX, 2) +
-        Math.pow(fruitY - rightWorldY, 2)
+        Math.pow(fruitX - rightTipX, 2) +
+        Math.pow(fruitY - rightTipY, 2)
       )
       if (dist < HIT_DISTANCE) {
         const fakeSwipe: SwipeEvent = {
@@ -387,9 +389,15 @@ export function checkDualBladeCollision(
   return { leftHit, rightHit, leftSpeed, rightSpeed }
 }
 
-export function fingerToWorld(fingerX: number, fingerY: number): { x: number; y: number } {
-  return {
-    x: (fingerX * 10) - 5,
-    y: (0.5 - fingerY) * 12
+export function fingerToWorld(fingerX: number, fingerY: number, withBladeTip: boolean = false): { x: number; y: number } {
+  const baseX = (fingerX * 10) - 5
+  const baseY = (0.5 - fingerY) * 12
+  
+  if (withBladeTip) {
+    return {
+      x: baseX + BLADE_TIP_OFFSET,
+      y: baseY
+    }
   }
+  return { x: baseX, y: baseY }
 }
