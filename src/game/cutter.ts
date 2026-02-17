@@ -4,7 +4,7 @@ import { getActiveBodies, removeBody, createFruitBody, type PhysicsBody } from '
 import { getFruitHalves } from './fruit-models'
 
 const USE_2D_DETECTION = true
-const BLADE_TIP_OFFSET = 0.95  // Blade tip is 0.95 units in front of finger
+const BLADE_TIP_OFFSET = 1.5  // Longer blade at 45° angle
 
 // Frame-to-frame collision detection (like open source fruit-ninja)
 let prevFingerX = 0

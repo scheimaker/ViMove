@@ -146,31 +146,105 @@ let rightBlade: THREE.Mesh | null = null
 function createBlade(): THREE.Mesh {
   const bladeGroup = new THREE.Group()
 
-  const handleGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.3, 8)
-  const handleMat = new THREE.MeshStandardMaterial({ color: 0x8B4513 })
+  // === HANDLE ===
+  // Longer, more detailed handle
+  const handleGeo = new THREE.CylinderGeometry(0.06, 0.08, 0.6, 8)
+  const handleMat = new THREE.MeshStandardMaterial({ 
+    color: 0x2a1a0a,
+    roughness: 0.8
+  })
   const handle = new THREE.Mesh(handleGeo, handleMat)
   handle.rotation.z = Math.PI / 2
+  handle.position.x = -0.1
   bladeGroup.add(handle)
 
-  const bladeGeo = new THREE.BoxGeometry(0.8, 0.02, 0.1)
-  const bladeMat = new THREE.MeshStandardMaterial({
-    color: 0xC0C0C0,
-    metalness: 0.8,
+  // Handle wrap (tsuka-ito style)
+  for (let i = 0; i < 6; i++) {
+    const wrapGeo = new THREE.TorusGeometry(0.07, 0.015, 8, 16)
+    const wrapMat = new THREE.MeshStandardMaterial({ color: 0x8B0000 })
+    const wrap = new THREE.Mesh(wrapGeo, wrapMat)
+    wrap.rotation.y = Math.PI / 2
+    wrap.position.x = -0.35 + i * 0.1
+    bladeGroup.add(wrap)
+  }
+
+  // Guard (tsuba)
+  const guardGeo = new THREE.BoxGeometry(0.08, 0.25, 0.15)
+  const guardMat = new THREE.MeshStandardMaterial({ 
+    color: 0xffd700,
+    metalness: 0.9,
     roughness: 0.2
   })
+  const guard = new THREE.Mesh(guardGeo, guardMat)
+  guard.position.x = 0.2
+  bladeGroup.add(guard)
+
+  // === BLADE ===
+  // Main blade body - longer and tapered
+  const bladeShape = new THREE.Shape()
+  bladeShape.moveTo(0, 0)
+  bladeShape.lineTo(1.8, 0)  // Length of blade
+  bladeShape.lineTo(1.9, 0.02)  // Tip point
+  bladeShape.lineTo(1.8, 0)
+  bladeShape.lineTo(0, 0)
+  bladeShape.lineTo(0, -0.08)  // Back edge
+  bladeShape.lineTo(1.5, -0.06)
+  bladeShape.lineTo(1.8, -0.02)
+  bladeShape.lineTo(1.9, 0)
+  bladeShape.lineTo(0, 0)
+
+  const extrudeSettings = {
+    depth: 0.04,
+    bevelEnabled: true,
+    bevelThickness: 0.01,
+    bevelSize: 0.01,
+    bevelSegments: 2
+  }
+
+  const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, extrudeSettings)
+  const bladeMat = new THREE.MeshStandardMaterial({ 
+    color: 0xe8e8e8,
+    metalness: 0.95,
+    roughness: 0.1,
+    envMapIntensity: 1.5
+  })
   const blade = new THREE.Mesh(bladeGeo, bladeMat)
-  blade.position.x = 0.55
+  blade.position.x = 0.2
+  blade.position.z = -0.02
   bladeGroup.add(blade)
 
-  const glowGeo = new THREE.BoxGeometry(0.85, 0.04, 0.12)
-  const glowMat = new THREE.MeshBasicMaterial({
+  // Blade edge highlight (shinogi line)
+  const edgeGeo = new THREE.BoxGeometry(1.7, 0.005, 0.045)
+  const edgeMat = new THREE.MeshBasicMaterial({ color: 0xffffff })
+  const edge = new THREE.Mesh(edgeGeo, edgeMat)
+  edge.position.x = 1.05
+  edge.position.y = 0.01
+  bladeGroup.add(edge)
+
+  // === GLOW EFFECT ===
+  const glowGeo = new THREE.BoxGeometry(1.9, 0.15, 0.08)
+  const glowMat = new THREE.MeshBasicMaterial({ 
     color: 0x00ffff,
     transparent: true,
-    opacity: 0.3
+    opacity: 0.2
   })
   const glow = new THREE.Mesh(glowGeo, glowMat)
-  glow.position.x = 0.55
+  glow.position.x = 1.1
   bladeGroup.add(glow)
+
+  // Outer glow
+  const outerGlowGeo = new THREE.BoxGeometry(2.0, 0.25, 0.12)
+  const outerGlowMat = new THREE.MeshBasicMaterial({ 
+    color: 0x00aaff,
+    transparent: true,
+    opacity: 0.1
+  })
+  const outerGlow = new THREE.Mesh(outerGlowGeo, outerGlowMat)
+  outerGlow.position.x = 1.1
+  bladeGroup.add(outerGlow)
+
+  // === ROTATE TO DIAGONAL GRIP (45 degrees) ===
+  bladeGroup.rotation.z = Math.PI / 4  // 45 degree angle
 
   const mesh = new THREE.Mesh()
   mesh.add(bladeGroup)
