@@ -39,6 +39,7 @@ import {
 import { initUIOverlay, updateScore, updateCombo as updateComboUI, updateLives, showGameOver, hideGameOver, onRestart } from './game/ui-overlay'
 import { initParticles, createJuiceSplash, updateParticles } from './game/particles'
 import { initBladeTrail, updateBladeTrail } from './game/blade-trail'
+import { initAvatar, updateAvatar, showAvatar } from './game/avatar'
 import { poseBuffer } from './core/pose-buffer'
 import { 
   GameState,
@@ -104,17 +105,8 @@ if (swipeDebugCanvas) {
 // Scene, Camera, Renderer
 const scene = new THREE.Scene()
 
-const bgCanvas = document.createElement('canvas')
-bgCanvas.width = 512
-bgCanvas.height = 512
-const bgCtx = bgCanvas.getContext('2d')!
-const gradient = bgCtx.createLinearGradient(0, 0, 0, 512)
-gradient.addColorStop(0, '#1a0a2e')
-gradient.addColorStop(0.5, '#16213e')
-gradient.addColorStop(1, '#0f0f23')
-bgCtx.fillStyle = gradient
-bgCtx.fillRect(0, 0, 512, 512)
-scene.background = new THREE.CanvasTexture(bgCanvas)
+// Transparent background — camera feed shows behind via video texture plane
+scene.background = null
 
 const camera = new THREE.PerspectiveCamera(
   75,
@@ -124,9 +116,25 @@ const camera = new THREE.PerspectiveCamera(
 )
 camera.position.z = 5
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
+renderer.setClearColor(0x000000, 0)
 renderer.setSize(window.innerWidth, window.innerHeight)
 renderer.setPixelRatio(window.devicePixelRatio)
+
+const cameraFeedEl = document.getElementById('camera-feed') as HTMLVideoElement
+if (cameraFeedEl) {
+  const videoTexture = new THREE.VideoTexture(cameraFeedEl)
+  videoTexture.minFilter = THREE.LinearFilter
+  videoTexture.magFilter = THREE.LinearFilter
+  const bgGeometry = new THREE.PlaneGeometry(20, 15)
+  const bgMaterial = new THREE.MeshBasicMaterial({
+    map: videoTexture,
+    side: THREE.DoubleSide,
+  })
+  const bgPlane = new THREE.Mesh(bgGeometry, bgMaterial)
+  bgPlane.position.z = -5
+  scene.add(bgPlane)
+}
 
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.4)
 scene.add(ambientLight)
@@ -443,6 +451,10 @@ function updateBladeTrailFromPose(): void {
     return
   }
 
+  if (isInState(GameState.PLAYING)) {
+    updateAvatar(pose.landmarks)
+  }
+
   const LEFT_INDEX_FINGER = 19
   const RIGHT_INDEX_FINGER = 20
   const LEFT_WRIST = 15
@@ -470,7 +482,6 @@ function updateBladeTrailFromPose(): void {
       if (bladeGroup) {
         bladeGroup.rotation.z = handAngle
       }
-      leftBlade.visible = true
       leftVisible = true
     }
   }
@@ -489,7 +500,6 @@ function updateBladeTrailFromPose(): void {
       if (bladeGroup) {
         bladeGroup.rotation.z = handAngle
       }
-      rightBlade.visible = true
       rightVisible = true
     }
     const trailPos = new THREE.Vector3(wp.x, wp.y, 0)
@@ -509,8 +519,8 @@ function updateBladeTrailFromPose(): void {
     }
   }
 
-  if (leftBlade && !leftVisible) leftBlade.visible = false
-  if (rightBlade && !rightVisible) rightBlade.visible = false
+  if (leftBlade) leftBlade.visible = false
+  if (rightBlade) rightBlade.visible = false
 }
 
 function render() {
@@ -548,6 +558,8 @@ async function init() {
   initParticles(scene)
   initBladeTrail(scene)
   initBlades()
+  initAvatar(scene)
+  showAvatar()
   initAudio()
 
   gameState.scoreState.highScore = loadHighScore()

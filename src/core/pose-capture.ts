@@ -24,7 +24,7 @@ const state: PoseCaptureState = {
   isInitialized: false,
   lastDetectionTime: 0,
   trackingLostStart: 0,
-  showSkeleton: true,
+  showSkeleton: false,
 }
 
 const POSE_CONNECTIONS = [
