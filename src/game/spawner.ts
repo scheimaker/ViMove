@@ -28,8 +28,8 @@ export interface SpawnerConfig {
 }
 
 const DEFAULT_CONFIG: SpawnerConfig = {
-  spawnRate: 1000, // 1 fruit every second
-  maxFruits: 15,
+  spawnRate: 600, // Faster spawn (was 1000ms)
+  maxFruits: 20, // More fruits at once (was 15)
   spawnArea: {
     xMin: -5,
     xMax: 5,
@@ -37,14 +37,14 @@ const DEFAULT_CONFIG: SpawnerConfig = {
     z: 0,
   },
   velocity: {
-    xMin: -2,
-    xMax: 2,
-    yMin: 8,
-    yMax: 12,
+    xMin: -4,  // More horizontal variation (was -2)
+    xMax: 4,   // More horizontal variation (was 2)
+    yMin: 12,  // Faster upward (was 8)
+    yMax: 20,  // Much faster upward (was 12)
   },
   angularVelocity: {
-    min: -2,
-    max: 2,
+    min: -5,  // More spin (was -2)
+    max: 5,   // More spin (was 2)
   },
 }
 
@@ -112,39 +112,58 @@ function spawnFruit(): PhysicsBody | null {
     return null
   }
 
-  // Random fruit type
   const fruitType: FruitType = getRandomFruitType()
-  
-  // Create mesh
   const mesh = getFruitMesh(fruitType)
   scene.add(mesh)
 
-  // Random spawn position
+  // Random spawn zone: 0=left-bottom, 1=center-bottom, 2=right-bottom
+  const spawnZone = Math.floor(Math.random() * 3)
+  
+  let spawnX: number
+  let velocityX: number
+  
+  switch (spawnZone) {
+    case 0: // Left bottom - throws to right
+      spawnX = randomRange(-5, -2)
+      velocityX = randomRange(2, 5)  // Throw right
+      break
+    case 1: // Center bottom - throws straight up or slight angle
+      spawnX = randomRange(-1.5, 1.5)
+      velocityX = randomRange(-2, 2)
+      break
+    case 2: // Right bottom - throws to left
+      spawnX = randomRange(2, 5)
+      velocityX = randomRange(-5, -2)  // Throw left
+      break
+    default:
+      spawnX = randomRange(-5, 5)
+      velocityX = randomRange(-4, 4)
+  }
+
   const position = new THREE.Vector3(
-    randomRange(config.spawnArea.xMin, config.spawnArea.xMax),
+    spawnX,
     config.spawnArea.y,
     config.spawnArea.z
   )
 
-  // Random velocity (upward arc)
+  // Faster, more varied velocity
   const velocity = new THREE.Vector3(
-    randomRange(config.velocity.xMin, config.velocity.xMax),
+    velocityX,
     randomRange(config.velocity.yMin, config.velocity.yMax),
     0
   )
 
-  // Random angular velocity
+  // More spin
   const angularVelocity = new THREE.Vector3(
     randomRange(config.angularVelocity.min, config.angularVelocity.max),
     randomRange(config.angularVelocity.min, config.angularVelocity.max),
     randomRange(config.angularVelocity.min, config.angularVelocity.max)
   )
 
-  // Create physics body
   const body = createFruitBody(mesh, fruitType, position, velocity, angularVelocity)
 
   if (body) {
-    console.log(`[Spawner] Spawned ${fruitType} at (${position.x.toFixed(2)}, ${position.y.toFixed(2)})`)
+    console.log(`[Spawner] Spawned ${fruitType} from zone ${spawnZone} at (${position.x.toFixed(2)}, ${position.y.toFixed(2)})`)
   }
 
   return body
