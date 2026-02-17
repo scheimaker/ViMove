@@ -243,12 +243,19 @@ function createBlade(): THREE.Mesh {
   outerGlow.position.x = 1.1
   bladeGroup.add(outerGlow)
 
-  // === ROTATE TO DIAGONAL GRIP (45 degrees) ===
-  bladeGroup.rotation.z = Math.PI / 4  // 45 degree angle
-
   const mesh = new THREE.Mesh()
   mesh.add(bladeGroup)
   return mesh
+}
+
+function calculateHandAngle(fingerTip: { x: number, y: number }, wrist: { x: number, y: number }): number {
+  // Calculate angle from wrist to finger tip
+  const dx = fingerTip.x - wrist.x
+  const dy = fingerTip.y - wrist.y
+  // atan2 returns angle in radians, convert to sword rotation
+  // Note: Screen Y is inverted, so we negate dy
+  const angle = Math.atan2(-dy, dx)
+  return angle
 }
 
 function initBlades() {
@@ -446,27 +453,50 @@ function updateBladeTrailFromPose(): void {
 
   const LEFT_INDEX_FINGER = 19
   const RIGHT_INDEX_FINGER = 20
+  const LEFT_WRIST = 15
+  const RIGHT_WRIST = 16
+
   const leftFinger = pose.landmarks[LEFT_INDEX_FINGER]
   const rightFinger = pose.landmarks[RIGHT_INDEX_FINGER]
+  const leftWrist = pose.landmarks[LEFT_WRIST]
+  const rightWrist = pose.landmarks[RIGHT_WRIST]
 
   let leftVisible = false
   let rightVisible = false
 
-  if (leftFinger && leftFinger.visibility && leftFinger.visibility > 0.5) {
+  if (leftFinger && leftFinger.visibility && leftFinger.visibility > 0.5 &&
+      leftWrist && leftWrist.visibility && leftWrist.visibility > 0.5) {
     const mirroredX = 1 - leftFinger.x
     const wp = fingerToWorld(mirroredX, leftFinger.y)
     if (leftBlade) {
       leftBlade.position.set(wp.x, wp.y, 0)
+      const handAngle = calculateHandAngle(
+        { x: 1 - leftFinger.x, y: leftFinger.y },
+        { x: 1 - leftWrist.x, y: leftWrist.y }
+      )
+      const bladeGroup = leftBlade.children[0]
+      if (bladeGroup) {
+        bladeGroup.rotation.z = handAngle
+      }
       leftBlade.visible = true
       leftVisible = true
     }
   }
 
-  if (rightFinger && rightFinger.visibility && rightFinger.visibility > 0.5) {
+  if (rightFinger && rightFinger.visibility && rightFinger.visibility > 0.5 &&
+      rightWrist && rightWrist.visibility && rightWrist.visibility > 0.5) {
     const mirroredX = 1 - rightFinger.x
     const wp = fingerToWorld(mirroredX, rightFinger.y)
     if (rightBlade) {
       rightBlade.position.set(wp.x, wp.y, 0)
+      const handAngle = calculateHandAngle(
+        { x: 1 - rightFinger.x, y: rightFinger.y },
+        { x: 1 - rightWrist.x, y: rightWrist.y }
+      )
+      const bladeGroup = rightBlade.children[0]
+      if (bladeGroup) {
+        bladeGroup.rotation.z = handAngle
+      }
       rightBlade.visible = true
       rightVisible = true
     }
