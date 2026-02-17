@@ -11,6 +11,12 @@ let prevFingerY = 0
 const MIN_MOVE_SPEED = 0.04  // Like open source
 const SLICE_DISTANCE = 5     // Like open source
 
+// Dual blade collision state
+let prevLeftFingerX = 0
+let prevLeftFingerY = 0
+let prevRightFingerX = 0
+let prevRightFingerY = 0
+
 export interface CutEvent {
   fruitType: string
   position: THREE.Vector3
@@ -294,4 +300,96 @@ function lineSegmentIntersectsSphere(
   const distance = closestPoint.distanceTo(sphereCenter)
 
   return distance <= sphereRadius
+}
+
+export function checkDualBladeCollision(
+  leftFingerX: number,
+  leftFingerY: number,
+  rightFingerX: number,
+  rightFingerY: number
+): { leftHit: boolean; rightHit: boolean; leftSpeed: number; rightSpeed: number } {
+  if (!scene || !camera) {
+    return { leftHit: false, rightHit: false, leftSpeed: 0, rightSpeed: 0 }
+  }
+
+  const leftSpeed = Math.sqrt(
+    Math.pow(leftFingerX - prevLeftFingerX, 2) +
+    Math.pow(leftFingerY - prevLeftFingerY, 2)
+  )
+  const rightSpeed = Math.sqrt(
+    Math.pow(rightFingerX - prevRightFingerX, 2) +
+    Math.pow(rightFingerY - prevRightFingerY, 2)
+  )
+
+  const MIN_SPEED = 0.03
+  let leftHit = false
+  let rightHit = false
+
+  const leftWorldX = (leftFingerX * 10) - 5
+  const leftWorldY = (0.5 - leftFingerY) * 12
+  const rightWorldX = (rightFingerX * 10) - 5
+  const rightWorldY = (0.5 - rightFingerY) * 12
+
+  const activeBodies = getActiveBodies()
+  const HIT_DISTANCE = 3.5
+
+  for (const body of activeBodies) {
+    if (body.fruitType.includes('half')) continue
+
+    const translation = body.rigidBody.translation()
+    const fruitX = translation.x
+    const fruitY = translation.y
+
+    if (!leftHit && leftSpeed > MIN_SPEED) {
+      const dist = Math.sqrt(
+        Math.pow(fruitX - leftWorldX, 2) +
+        Math.pow(fruitY - leftWorldY, 2)
+      )
+      if (dist < HIT_DISTANCE) {
+        const fakeSwipe: SwipeEvent = {
+          startPos: { x: leftFingerX, y: leftFingerY },
+          endPos: { x: leftFingerX, y: leftFingerY },
+          velocity: leftSpeed,
+          direction: 0,
+          hand: 'left',
+          timestamp: Date.now()
+        }
+        cutFruit(body, fakeSwipe)
+        leftHit = true
+      }
+    }
+
+    if (!rightHit && rightSpeed > MIN_SPEED) {
+      const dist = Math.sqrt(
+        Math.pow(fruitX - rightWorldX, 2) +
+        Math.pow(fruitY - rightWorldY, 2)
+      )
+      if (dist < HIT_DISTANCE) {
+        const fakeSwipe: SwipeEvent = {
+          startPos: { x: rightFingerX, y: rightFingerY },
+          endPos: { x: rightFingerX, y: rightFingerY },
+          velocity: rightSpeed,
+          direction: 0,
+          hand: 'right',
+          timestamp: Date.now()
+        }
+        cutFruit(body, fakeSwipe)
+        rightHit = true
+      }
+    }
+  }
+
+  prevLeftFingerX = leftFingerX
+  prevLeftFingerY = leftFingerY
+  prevRightFingerX = rightFingerX
+  prevRightFingerY = rightFingerY
+
+  return { leftHit, rightHit, leftSpeed, rightSpeed }
+}
+
+export function fingerToWorld(fingerX: number, fingerY: number): { x: number; y: number } {
+  return {
+    x: (fingerX * 10) - 5,
+    y: (0.5 - fingerY) * 12
+  }
 }

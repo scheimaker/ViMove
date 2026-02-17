@@ -24,7 +24,8 @@ import {
   onCut,
   onMiss,
   onDropped,
-  checkFingerCollision
+  checkDualBladeCollision,
+  fingerToWorld
 } from './game/cutter'
 import { 
   initScoring, 
@@ -102,7 +103,18 @@ if (swipeDebugCanvas) {
 
 // Scene, Camera, Renderer
 const scene = new THREE.Scene()
-scene.background = new THREE.Color(0x1a1a1a)
+
+const bgCanvas = document.createElement('canvas')
+bgCanvas.width = 512
+bgCanvas.height = 512
+const bgCtx = bgCanvas.getContext('2d')!
+const gradient = bgCtx.createLinearGradient(0, 0, 0, 512)
+gradient.addColorStop(0, '#1a0a2e')
+gradient.addColorStop(0.5, '#16213e')
+gradient.addColorStop(1, '#0f0f23')
+bgCtx.fillStyle = gradient
+bgCtx.fillRect(0, 0, 512, 512)
+scene.background = new THREE.CanvasTexture(bgCanvas)
 
 const camera = new THREE.PerspectiveCamera(
   75,
@@ -126,6 +138,53 @@ scene.add(keyLight)
 const rimLight = new THREE.DirectionalLight(0x88ccff, 0.4)
 rimLight.position.set(0, 5, -10)
 scene.add(rimLight)
+
+// Blade visuals for left and right hands
+let leftBlade: THREE.Mesh | null = null
+let rightBlade: THREE.Mesh | null = null
+
+function createBlade(): THREE.Mesh {
+  const bladeGroup = new THREE.Group()
+
+  const handleGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.3, 8)
+  const handleMat = new THREE.MeshStandardMaterial({ color: 0x8B4513 })
+  const handle = new THREE.Mesh(handleGeo, handleMat)
+  handle.rotation.z = Math.PI / 2
+  bladeGroup.add(handle)
+
+  const bladeGeo = new THREE.BoxGeometry(0.8, 0.02, 0.1)
+  const bladeMat = new THREE.MeshStandardMaterial({
+    color: 0xC0C0C0,
+    metalness: 0.8,
+    roughness: 0.2
+  })
+  const blade = new THREE.Mesh(bladeGeo, bladeMat)
+  blade.position.x = 0.55
+  bladeGroup.add(blade)
+
+  const glowGeo = new THREE.BoxGeometry(0.85, 0.04, 0.12)
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: 0x00ffff,
+    transparent: true,
+    opacity: 0.3
+  })
+  const glow = new THREE.Mesh(glowGeo, glowMat)
+  glow.position.x = 0.55
+  bladeGroup.add(glow)
+
+  const mesh = new THREE.Mesh()
+  mesh.add(bladeGroup)
+  return mesh
+}
+
+function initBlades() {
+  leftBlade = createBlade()
+  rightBlade = createBlade()
+  scene.add(leftBlade)
+  scene.add(rightBlade)
+  leftBlade.visible = false
+  rightBlade.visible = false
+}
 
 // ============================================================================
 // WebGL Context Handlers
@@ -304,27 +363,58 @@ function handleTrackingState(): void {
 
 function updateBladeTrailFromPose(): void {
   const pose = poseBuffer.getLatest()
+  if (!pose) {
+    updateBladeTrail(null)
+    if (leftBlade) leftBlade.visible = false
+    if (rightBlade) rightBlade.visible = false
+    return
+  }
+
+  const LEFT_INDEX_FINGER = 19
   const RIGHT_INDEX_FINGER = 20
-  if (pose && pose.landmarks[RIGHT_INDEX_FINGER]) {
-    const finger = pose.landmarks[RIGHT_INDEX_FINGER]
-    if (finger.visibility && finger.visibility > 0.5) {
-      const worldPos = new THREE.Vector3(
-        (finger.x * 2 - 1) * 10,
-        (0.5 - finger.y) * 10,
-        0
-      )
-      updateBladeTrail(worldPos)
-      
-      // Direct finger collision check (like open source fruit-ninja)
-      if (isInState(GameState.PLAYING)) {
-        checkFingerCollision(finger.x, finger.y)
-      }
-    } else {
-      updateBladeTrail(null)
+  const leftFinger = pose.landmarks[LEFT_INDEX_FINGER]
+  const rightFinger = pose.landmarks[RIGHT_INDEX_FINGER]
+
+  let leftVisible = false
+  let rightVisible = false
+
+  if (leftFinger && leftFinger.visibility && leftFinger.visibility > 0.5) {
+    const mirroredX = 1 - leftFinger.x
+    const wp = fingerToWorld(mirroredX, leftFinger.y)
+    if (leftBlade) {
+      leftBlade.position.set(wp.x, wp.y, 0)
+      leftBlade.visible = true
+      leftVisible = true
     }
+  }
+
+  if (rightFinger && rightFinger.visibility && rightFinger.visibility > 0.5) {
+    const mirroredX = 1 - rightFinger.x
+    const wp = fingerToWorld(mirroredX, rightFinger.y)
+    if (rightBlade) {
+      rightBlade.position.set(wp.x, wp.y, 0)
+      rightBlade.visible = true
+      rightVisible = true
+    }
+    const trailPos = new THREE.Vector3(wp.x, wp.y, 0)
+    updateBladeTrail(trailPos)
   } else {
     updateBladeTrail(null)
   }
+
+  if (isInState(GameState.PLAYING)) {
+    const lx = leftVisible && leftFinger ? 1 - leftFinger.x : 0
+    const ly = leftVisible && leftFinger ? leftFinger.y : 0
+    const rx = rightVisible && rightFinger ? 1 - rightFinger.x : 0
+    const ry = rightVisible && rightFinger ? rightFinger.y : 0
+
+    if (leftVisible || rightVisible) {
+      checkDualBladeCollision(lx, ly, rx, ry)
+    }
+  }
+
+  if (leftBlade && !leftVisible) leftBlade.visible = false
+  if (rightBlade && !rightVisible) rightBlade.visible = false
 }
 
 function render() {
@@ -361,6 +451,7 @@ async function init() {
   initUIOverlay()
   initParticles(scene)
   initBladeTrail(scene)
+  initBlades()
   initAudio()
 
   gameState.scoreState.highScore = loadHighScore()
