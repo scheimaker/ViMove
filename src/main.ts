@@ -377,14 +377,6 @@ function gameLoop() {
   updateFpsCounter()
 }
 
-const FRUIT_COLORS: Record<string, number> = {
-  apple: 0xff3333,
-  orange: 0xff8800,
-  watermelon: 0x33aa33,
-  banana: 0xffee00,
-  pineapple: 0xddaa00,
-}
-
 function update(dt: number) {
   updateMotionDetector()
 
@@ -417,7 +409,7 @@ function update(dt: number) {
   }
 
   if (isInState(GameState.PLAYING)) {
-    updateParticles(dt)
+    updateParticles(dt * 1000)
     updateBladeTrailFromPose()
   } else {
     updateBladeTrail(null)
@@ -643,6 +635,28 @@ function setupStateMachineTransitions(): void {
   })
 }
 
+function flashScreen(): void {
+  const flash = document.createElement('div')
+  flash.style.cssText = `
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: white;
+    opacity: 0.3;
+    pointer-events: none;
+    z-index: 9999;
+  `
+  document.body.appendChild(flash)
+
+  setTimeout(() => {
+    flash.style.transition = 'opacity 0.15s'
+    flash.style.opacity = '0'
+    setTimeout(() => flash.remove(), 150)
+  }, 50)
+}
+
 function setupGameCallbacks(): void {
   onCut((event) => {
     if (!isInState(GameState.PLAYING)) return
@@ -659,8 +673,8 @@ function setupGameCallbacks(): void {
       saveHighScore(gameState.scoreState.score)
     }
 
-    const color = FRUIT_COLORS[event.fruitType] || 0xffffff
-    createJuiceSplash(event.position, color)
+    createJuiceSplash(event.position, event.fruitType)
+    flashScreen()
 
     // Play audio effects
     playSlice()
