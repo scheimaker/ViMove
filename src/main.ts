@@ -105,8 +105,44 @@ if (swipeDebugCanvas) {
 // Scene, Camera, Renderer
 const scene = new THREE.Scene()
 
-// Transparent background — camera feed shows behind via video texture plane
-scene.background = null
+// Create beautiful gradient background
+const bgCanvas = document.createElement('canvas')
+bgCanvas.width = 1920
+bgCanvas.height = 1080
+const bgCtx = bgCanvas.getContext('2d')!
+
+// Multi-layer gradient for depth
+// Base layer - dark blue to purple
+const baseGradient = bgCtx.createLinearGradient(0, 0, 1920, 1080)
+baseGradient.addColorStop(0, '#0a0a1a')
+baseGradient.addColorStop(0.3, '#1a0a2e')
+baseGradient.addColorStop(0.6, '#16213e')
+baseGradient.addColorStop(1, '#0f0f23')
+bgCtx.fillStyle = baseGradient
+bgCtx.fillRect(0, 0, 1920, 1080)
+
+// Add radial glow in center
+const radialGradient = bgCtx.createRadialGradient(960, 540, 0, 960, 540, 800)
+radialGradient.addColorStop(0, 'rgba(100, 50, 150, 0.3)')
+radialGradient.addColorStop(0.5, 'rgba(50, 30, 100, 0.15)')
+radialGradient.addColorStop(1, 'rgba(0, 0, 0, 0)')
+bgCtx.fillStyle = radialGradient
+bgCtx.fillRect(0, 0, 1920, 1080)
+
+// Add some stars
+bgCtx.fillStyle = 'rgba(255, 255, 255, 0.5)'
+for (let i = 0; i < 100; i++) {
+  const x = Math.random() * 1920
+  const y = Math.random() * 1080
+  const size = Math.random() * 2 + 0.5
+  bgCtx.beginPath()
+  bgCtx.arc(x, y, size, 0, Math.PI * 2)
+  bgCtx.fill()
+}
+
+// Create texture and apply
+const bgTexture = new THREE.CanvasTexture(bgCanvas)
+scene.background = bgTexture
 
 const camera = new THREE.PerspectiveCamera(
   75,
@@ -120,32 +156,6 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true 
 renderer.setClearColor(0x000000, 0)
 renderer.setSize(window.innerWidth, window.innerHeight)
 renderer.setPixelRatio(window.devicePixelRatio)
-
-const bgGeometry = new THREE.PlaneGeometry(30, 20)
-const bgMaterial = new THREE.ShaderMaterial({
-  uniforms: {
-    uColor1: { value: new THREE.Color(0x0a0a2e) },
-    uColor2: { value: new THREE.Color(0x1a0a3e) },
-  },
-  vertexShader: `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform vec3 uColor1;
-    uniform vec3 uColor2;
-    varying vec2 vUv;
-    void main() {
-      gl_FragColor = vec4(mix(uColor1, uColor2, vUv.y), 1.0);
-    }
-  `,
-})
-const bgPlane = new THREE.Mesh(bgGeometry, bgMaterial)
-bgPlane.position.z = -8
-scene.add(bgPlane)
 
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.4)
 scene.add(ambientLight)
