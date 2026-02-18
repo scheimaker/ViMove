@@ -26,12 +26,19 @@ const defaultRotations: Map<string, THREE.Quaternion> = new Map()
 
 // Initialize avatar
 export function initAvatar(scene: THREE.Scene): Promise<void> {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
+    // Set timeout for large model (30 seconds)
+    const timeout = setTimeout(() => {
+      console.warn('[Avatar] Loading timeout - model may be too large')
+      resolve() // Resolve anyway, game continues without avatar
+    }, 30000)
+    
     const loader = new GLTFLoader()
     
     loader.load(
       '/models/girl.glb',
       (gltf) => {
+        clearTimeout(timeout)
         girlModel = gltf.scene
         girlModel.scale.setScalar(1.5)
         girlModel.position.set(0, -1.5, 0)
@@ -91,8 +98,31 @@ export function initAvatar(scene: THREE.Scene): Promise<void> {
         }
       },
       (error) => {
-        console.error('[Avatar] Load failed:', error)
-        reject(error)
+        clearTimeout(timeout)
+        console.error('[Avatar] Failed to load girl.glb:', error)
+        console.log('[Avatar] Creating fallback avatar')
+        
+        // Create simple fallback avatar
+        girlModel = new THREE.Group()
+        
+        // Body
+        const bodyGeo = new THREE.BoxGeometry(0.5, 1, 0.3)
+        const bodyMat = new THREE.MeshLambertMaterial({ color: 0xff8888 })
+        const body = new THREE.Mesh(bodyGeo, bodyMat)
+        body.position.y = 0.5
+        girlModel.add(body)
+        
+        // Head
+        const headGeo = new THREE.SphereGeometry(0.2, 16, 16)
+        const head = new THREE.Mesh(headGeo, bodyMat)
+        head.position.y = 1.2
+        girlModel.add(head)
+        
+        girlModel.position.set(0, -1, 0)
+        scene.add(girlModel)
+        
+        console.log('[Avatar] Fallback avatar created')
+        resolve() // Don't reject, just use fallback
       }
     )
   })

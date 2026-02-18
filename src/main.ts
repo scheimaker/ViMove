@@ -581,10 +581,18 @@ async function init() {
   initParticles(scene)
   initBladeTrail(scene)
   initBlades()
-  initAvatar(scene).then(() => {
+  
+  // Load avatar with error handling
+  console.log('[Init] Loading avatar...')
+  try {
+    await initAvatar(scene)
     showAvatar()
-    console.log('[Init] Avatar ready')
-  })
+    console.log('[Init] Avatar loaded successfully')
+  } catch (error) {
+    console.error('[Init] Avatar failed to load:', error)
+    // Continue without avatar - game still works
+  }
+  
   initAudio()
 
   gameState.scoreState.highScore = loadHighScore()
