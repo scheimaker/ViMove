@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import type { NormalizedLandmark } from '../core/types'
 
 // Avatar references
@@ -27,13 +28,21 @@ const defaultRotations: Map<string, THREE.Quaternion> = new Map()
 // Initialize avatar
 export function initAvatar(scene: THREE.Scene): Promise<void> {
   return new Promise((resolve) => {
-    // Set timeout for large model (30 seconds)
+    // Set timeout for large model (60 seconds)
     const timeout = setTimeout(() => {
       console.warn('[Avatar] Loading timeout - model may be too large')
       resolve() // Resolve anyway, game continues without avatar
-    }, 30000)
+    }, 60000)
     
     const loader = new GLTFLoader()
+    
+    // Setup Draco decoder for compressed models
+    const dracoLoader = new DRACOLoader()
+    dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/')
+    dracoLoader.setDecoderConfig({ type: 'js' }) // Use JavaScript decoder
+    loader.setDRACOLoader(dracoLoader)
+    
+    console.log('[Avatar] Loading girl.glb with Draco support...')
     
     loader.load(
       '/models/girl.glb',
