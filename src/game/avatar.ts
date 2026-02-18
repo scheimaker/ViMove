@@ -160,12 +160,13 @@ export function updateAvatar(landmarks: NormalizedLandmark[] | null): void {
   }
 
   // Get positions
-  const leftShoulder = toPos(landmarks[LEFT_SHOULDER])
-  const rightShoulder = toPos(landmarks[RIGHT_SHOULDER])
-  const leftElbow = toPos(landmarks[LEFT_ELBOW])
-  const rightElbow = toPos(landmarks[RIGHT_ELBOW])
-  const leftWrist = toPos(landmarks[LEFT_WRIST])
-  const rightWrist = toPos(landmarks[RIGHT_WRIST])
+  // Mirror: user's left = avatar's right
+  const leftShoulder = toPos(landmarks[RIGHT_SHOULDER])
+  const rightShoulder = toPos(landmarks[LEFT_SHOULDER])
+  const leftElbow = toPos(landmarks[RIGHT_ELBOW])
+  const rightElbow = toPos(landmarks[LEFT_ELBOW])
+  const leftWrist = toPos(landmarks[RIGHT_WRIST])
+  const rightWrist = toPos(landmarks[LEFT_WRIST])
 
   // Update left arm
   updateLimb(
