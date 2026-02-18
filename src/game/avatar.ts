@@ -1,147 +1,77 @@
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { NormalizedLandmark } from '../core/types'
 
-// Avatar configuration
-const AVATAR_SCALE = 1.2
+// Avatar references
+let girlModel: THREE.Group | null = null
+let mixer: THREE.AnimationMixer | null = null
+let skeleton: THREE.Skeleton | null = null
+let bones: Map<string, THREE.Bone> = new Map()
 
-// Body part references
-let avatarGroup: THREE.Group
-let head: THREE.Mesh
-let torso: THREE.Mesh
-let leftUpperArm: THREE.Mesh
-let leftLowerArm: THREE.Mesh
-let leftHand: THREE.Mesh
-let rightUpperArm: THREE.Mesh
-let rightLowerArm: THREE.Mesh
-let rightHand: THREE.Mesh
-let leftSword: THREE.Group
-let rightSword: THREE.Group
+// Current pose for smooth interpolation
+let currentPose: {
+  leftShoulder: THREE.Vector3
+  leftElbow: THREE.Vector3
+  leftWrist: THREE.Vector3
+  rightShoulder: THREE.Vector3
+  rightElbow: THREE.Vector3
+  rightWrist: THREE.Vector3
+} | null = null
 
-// Initialize avatar
-export function initAvatar(scene: THREE.Scene): void {
-  avatarGroup = new THREE.Group()
-
-  // Materials
-  const skinMat = new THREE.MeshStandardMaterial({
-    color: 0xffdbac,
-    roughness: 0.8,
+// Initialize avatar - load girl model
+export function initAvatar(scene: THREE.Scene): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const loader = new GLTFLoader()
+    
+    loader.load(
+      '/models/girl.glb',
+      (gltf) => {
+        girlModel = gltf.scene
+        
+        // Scale and position
+        girlModel.scale.setScalar(1.5)
+        girlModel.position.set(0, -1.5, 0)
+        
+        // Find skeleton
+        girlModel.traverse((child) => {
+          if ((child as THREE.SkinnedMesh).isSkinnedMesh) {
+            const mesh = child as THREE.SkinnedMesh
+            skeleton = mesh.skeleton
+            
+            // Store bone references
+            skeleton.bones.forEach((bone) => {
+              bones.set(bone.name.toLowerCase(), bone)
+              console.log('[Avatar] Found bone:', bone.name)
+            })
+          }
+        })
+        
+        // Setup animation mixer if animations exist
+        if (gltf.animations && gltf.animations.length > 0) {
+          mixer = new THREE.AnimationMixer(girlModel)
+          console.log('[Avatar] Animations found:', gltf.animations.length)
+        }
+        
+        scene.add(girlModel)
+        console.log('[Avatar] Girl model loaded successfully')
+        resolve()
+      },
+      (progress) => {
+        const percent = (progress.loaded / progress.total * 100).toFixed(0)
+        console.log(`[Avatar] Loading: ${percent}%`)
+      },
+      (error) => {
+        console.error('[Avatar] Failed to load model:', error)
+        reject(error)
+      }
+    )
   })
-  const clothMat = new THREE.MeshStandardMaterial({
-    color: 0x2244aa,
-    roughness: 0.6,
-  })
-  const metalMat = new THREE.MeshStandardMaterial({
-    color: 0xe8e8e8,
-    metalness: 0.9,
-    roughness: 0.1,
-  })
-  const glowMat = new THREE.MeshBasicMaterial({
-    color: 0x00ffff,
-    transparent: true,
-    opacity: 0.3,
-  })
-
-  // === HEAD ===
-  const headGeo = new THREE.SphereGeometry(0.25, 16, 16)
-  head = new THREE.Mesh(headGeo, skinMat)
-  head.position.y = 1.6
-  avatarGroup.add(head)
-
-  // === TORSO ===
-  const torsoGeo = new THREE.BoxGeometry(0.5, 0.7, 0.25)
-  torso = new THREE.Mesh(torsoGeo, clothMat)
-  torso.position.y = 1.1
-  avatarGroup.add(torso)
-
-  // === LEFT ARM ===
-  const upperArmGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.35, 8)
-  leftUpperArm = new THREE.Mesh(upperArmGeo, skinMat)
-  leftUpperArm.position.set(-0.35, 1.3, 0)
-  avatarGroup.add(leftUpperArm)
-
-  leftLowerArm = new THREE.Mesh(upperArmGeo.clone(), skinMat)
-  leftLowerArm.position.set(-0.35, 0.95, 0)
-  avatarGroup.add(leftLowerArm)
-
-  const handGeo = new THREE.SphereGeometry(0.1, 8, 8)
-  leftHand = new THREE.Mesh(handGeo, skinMat)
-  leftHand.position.set(-0.35, 0.7, 0)
-  avatarGroup.add(leftHand)
-
-  // === RIGHT ARM ===
-  rightUpperArm = new THREE.Mesh(upperArmGeo.clone(), skinMat)
-  rightUpperArm.position.set(0.35, 1.3, 0)
-  avatarGroup.add(rightUpperArm)
-
-  rightLowerArm = new THREE.Mesh(upperArmGeo.clone(), skinMat)
-  rightLowerArm.position.set(0.35, 0.95, 0)
-  avatarGroup.add(rightLowerArm)
-
-  rightHand = new THREE.Mesh(handGeo.clone(), skinMat)
-  rightHand.position.set(0.35, 0.7, 0)
-  avatarGroup.add(rightHand)
-
-  // === SWORDS ===
-  leftSword = createSword(metalMat, glowMat)
-  leftHand.add(leftSword)
-
-  rightSword = createSword(metalMat, glowMat)
-  rightHand.add(rightSword)
-
-  // Position avatar
-  avatarGroup.position.set(0, -0.5, 0)
-  avatarGroup.scale.setScalar(AVATAR_SCALE)
-
-  scene.add(avatarGroup)
-  console.log('[Avatar] Initialized')
-}
-
-function createSword(
-  metalMat: THREE.Material,
-  glowMat: THREE.Material,
-): THREE.Group {
-  const sword = new THREE.Group()
-
-  // Handle
-  const handleGeo = new THREE.CylinderGeometry(0.03, 0.04, 0.3, 8)
-  const handleMat = new THREE.MeshStandardMaterial({ color: 0x2a1a0a })
-  const handle = new THREE.Mesh(handleGeo, handleMat)
-  handle.rotation.z = Math.PI / 2
-  sword.add(handle)
-
-  // Guard
-  const guardGeo = new THREE.BoxGeometry(0.05, 0.12, 0.08)
-  const guardMat = new THREE.MeshStandardMaterial({
-    color: 0xffd700,
-    metalness: 0.9,
-  })
-  const guard = new THREE.Mesh(guardGeo, guardMat)
-  guard.position.x = 0.15
-  sword.add(guard)
-
-  // Blade
-  const bladeGeo = new THREE.BoxGeometry(0.8, 0.02, 0.06)
-  const blade = new THREE.Mesh(bladeGeo, metalMat)
-  blade.position.x = 0.55
-  sword.add(blade)
-
-  // Glow
-  const glowGeo = new THREE.BoxGeometry(0.85, 0.04, 0.08)
-  const glow = new THREE.Mesh(glowGeo, glowMat)
-  glow.position.x = 0.55
-  sword.add(glow)
-
-  // Offset from hand
-  sword.position.x = 0.1
-  sword.rotation.z = Math.PI / 4 // Diagonal grip
-
-  return sword
 }
 
 // Update avatar from pose landmarks
 export function updateAvatar(landmarks: NormalizedLandmark[] | null): void {
-  if (!landmarks || !avatarGroup) return
-
+  if (!landmarks || !girlModel) return
+  
   // MediaPipe landmark indices
   const LEFT_SHOULDER = 11
   const RIGHT_SHOULDER = 12
@@ -149,114 +79,100 @@ export function updateAvatar(landmarks: NormalizedLandmark[] | null): void {
   const RIGHT_ELBOW = 14
   const LEFT_WRIST = 15
   const RIGHT_WRIST = 16
-
+  
   // Helper to convert landmark to 3D position
   const toPos = (lm: NormalizedLandmark): THREE.Vector3 => {
     return new THREE.Vector3(
-      (lm.x - 0.5) * 3, // Center and scale X
-      (0.5 - lm.y) * 3, // Center and flip Y
-      -lm.z * 2, // Z depth
+      (lm.x - 0.5) * 3,
+      (0.5 - lm.y) * 3,
+      -lm.z * 2
     )
   }
-
-  // Get positions
-  // Mirror: user's left = avatar's right
+  
+  // Mirror: user's left = avatar's right (swap)
   const leftShoulder = toPos(landmarks[RIGHT_SHOULDER])
   const rightShoulder = toPos(landmarks[LEFT_SHOULDER])
   const leftElbow = toPos(landmarks[RIGHT_ELBOW])
   const rightElbow = toPos(landmarks[LEFT_ELBOW])
   const leftWrist = toPos(landmarks[RIGHT_WRIST])
   const rightWrist = toPos(landmarks[LEFT_WRIST])
-
-  // Update left arm
-  updateLimb(
-    leftUpperArm,
-    leftLowerArm,
-    leftHand,
-    leftShoulder,
-    leftElbow,
-    leftWrist,
-  )
-
-  // Update right arm
-  updateLimb(
-    rightUpperArm,
-    rightLowerArm,
-    rightHand,
-    rightShoulder,
-    rightElbow,
-    rightWrist,
-  )
-
-  // Update swords to follow hand rotation
-  const leftAngle = Math.atan2(
-    leftWrist.y - leftElbow.y,
-    leftWrist.x - leftElbow.x,
-  )
-  const rightAngle = Math.atan2(
-    rightWrist.y - rightElbow.y,
-    rightWrist.x - rightElbow.x,
-  )
-
-  if (leftSword) leftSword.rotation.z = leftAngle + Math.PI / 4
-  if (rightSword) rightSword.rotation.z = rightAngle + Math.PI / 4
+  
+  // Store current pose
+  currentPose = {
+    leftShoulder, leftElbow, leftWrist,
+    rightShoulder, rightElbow, rightWrist
+  }
+  
+  // Apply to skeleton if found
+  if (skeleton) {
+    applyPoseToSkeleton()
+  }
 }
 
-function updateLimb(
-  upper: THREE.Mesh,
-  lower: THREE.Mesh,
-  hand: THREE.Mesh,
-  shoulder: THREE.Vector3,
-  elbow: THREE.Vector3,
-  wrist: THREE.Vector3,
-): void {
-  // Position upper arm (midpoint between shoulder and elbow)
-  const upperMid = shoulder.clone().add(elbow).multiplyScalar(0.5)
-  upper.position.copy(upperMid)
-
-  // Rotate upper arm to point from shoulder to elbow
-  upper.lookAt(elbow)
-  upper.rotateX(Math.PI / 2)
-
-  // Position lower arm
-  const lowerMid = elbow.clone().add(wrist).multiplyScalar(0.5)
-  lower.position.copy(lowerMid)
-
-  // Rotate lower arm
-  lower.lookAt(wrist)
-  lower.rotateX(Math.PI / 2)
-
-  // Position hand
-  hand.position.copy(wrist)
+function applyPoseToSkeleton(): void {
+  if (!currentPose || !skeleton) return
+  
+  // Try to find arm bones by common naming conventions
+  const findBone = (names: string[]): THREE.Bone | null => {
+    for (const name of names) {
+      const bone = bones.get(name.toLowerCase())
+      if (bone) return bone
+    }
+    return null
+  }
+  
+  // Common bone names in different models
+  const leftUpperArm = findBone(['leftupperarm', 'upperarm_l', 'l_upperarm', 'arm_l', 'left_arm'])
+  const leftLowerArm = findBone(['leftlowerarm', 'lowerarm_l', 'l_lowerarm', 'forearm_l', 'left_forearm'])
+  
+  const rightUpperArm = findBone(['rightupperarm', 'upperarm_r', 'r_upperarm', 'arm_r', 'right_arm'])
+  const rightLowerArm = findBone(['rightlowerarm', 'lowerarm_r', 'r_lowerarm', 'forearm_r', 'right_forearm'])
+  
+  // Apply rotations based on pose
+  if (leftUpperArm && leftLowerArm) {
+    const shoulderToElbow = currentPose.leftElbow.clone().sub(currentPose.leftShoulder).normalize()
+    applyRotationToBone(leftUpperArm, shoulderToElbow)
+  }
+  
+  if (rightUpperArm && rightLowerArm) {
+    const shoulderToElbow = currentPose.rightElbow.clone().sub(currentPose.rightShoulder).normalize()
+    applyRotationToBone(rightUpperArm, shoulderToElbow)
+  }
 }
 
-// Hide avatar
+function applyRotationToBone(bone: THREE.Bone, direction: THREE.Vector3): void {
+  // Calculate rotation to point bone in direction
+  const up = new THREE.Vector3(0, 1, 0)
+  const quaternion = new THREE.Quaternion()
+  quaternion.setFromUnitVectors(up, direction)
+  
+  // Smoothly interpolate
+  bone.quaternion.slerp(quaternion, 0.3)
+}
+
+// Update animation mixer
+export function updateAvatarAnimation(deltaTime: number): void {
+  if (mixer) {
+    mixer.update(deltaTime / 1000)
+  }
+}
+
+// Hide/show avatar
 export function hideAvatar(): void {
-  if (avatarGroup) avatarGroup.visible = false
+  if (girlModel) girlModel.visible = false
 }
 
-// Show avatar
 export function showAvatar(): void {
-  if (avatarGroup) avatarGroup.visible = true
+  if (girlModel) girlModel.visible = true
 }
 
-// Get sword world positions for collision
-export function getSwordTipPositions(): {
-  left: THREE.Vector3 | null
-  right: THREE.Vector3 | null
-} {
-  const leftTip = new THREE.Vector3(1.5, 0, 0) // Blade tip local position
-  const rightTip = new THREE.Vector3(1.5, 0, 0)
+// Get hand world positions for sword attachment
+export function getLeftHandPosition(): THREE.Vector3 | null {
+  if (!girlModel || !currentPose) return null
+  return currentPose.leftWrist.clone()
+}
 
-  if (leftSword) {
-    leftSword.localToWorld(leftTip)
-  }
-  if (rightSword) {
-    rightSword.localToWorld(rightTip)
-  }
-
-  return {
-    left: leftSword ? leftTip : null,
-    right: rightSword ? rightTip : null,
-  }
+export function getRightHandPosition(): THREE.Vector3 | null {
+  if (!girlModel || !currentPose) return null
+  return currentPose.rightWrist.clone()
 }

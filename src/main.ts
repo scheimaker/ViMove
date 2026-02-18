@@ -39,7 +39,7 @@ import {
 import { initUIOverlay, updateScore, updateCombo as updateComboUI, updateLives, showGameOver, hideGameOver, onRestart } from './game/ui-overlay'
 import { initParticles, createJuiceSplash, updateParticles } from './game/particles'
 import { initBladeTrail, updateBladeTrail } from './game/blade-trail'
-import { initAvatar, updateAvatar, showAvatar } from './game/avatar'
+import { initAvatar, updateAvatar, updateAvatarAnimation, showAvatar } from './game/avatar'
 import { poseBuffer } from './core/pose-buffer'
 import { 
   GameState,
@@ -121,20 +121,31 @@ renderer.setClearColor(0x000000, 0)
 renderer.setSize(window.innerWidth, window.innerHeight)
 renderer.setPixelRatio(window.devicePixelRatio)
 
-const cameraFeedEl = document.getElementById('camera-feed') as HTMLVideoElement
-if (cameraFeedEl) {
-  const videoTexture = new THREE.VideoTexture(cameraFeedEl)
-  videoTexture.minFilter = THREE.LinearFilter
-  videoTexture.magFilter = THREE.LinearFilter
-  const bgGeometry = new THREE.PlaneGeometry(20, 15)
-  const bgMaterial = new THREE.MeshBasicMaterial({
-    map: videoTexture,
-    side: THREE.DoubleSide,
-  })
-  const bgPlane = new THREE.Mesh(bgGeometry, bgMaterial)
-  bgPlane.position.z = -5
-  scene.add(bgPlane)
-}
+const bgGeometry = new THREE.PlaneGeometry(30, 20)
+const bgMaterial = new THREE.ShaderMaterial({
+  uniforms: {
+    uColor1: { value: new THREE.Color(0x0a0a2e) },
+    uColor2: { value: new THREE.Color(0x1a0a3e) },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uColor1;
+    uniform vec3 uColor2;
+    varying vec2 vUv;
+    void main() {
+      gl_FragColor = vec4(mix(uColor1, uColor2, vUv.y), 1.0);
+    }
+  `,
+})
+const bgPlane = new THREE.Mesh(bgGeometry, bgMaterial)
+bgPlane.position.z = -8
+scene.add(bgPlane)
 
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.4)
 scene.add(ambientLight)
@@ -400,6 +411,8 @@ function update(dt: number) {
     handleTrackingState()
   }
 
+  updateAvatarAnimation(dt * 1000)
+
   if (isInState(GameState.PLAYING)) {
     gameState.scoreState = updateCombo(gameState.scoreState, dt)
 
@@ -558,8 +571,10 @@ async function init() {
   initParticles(scene)
   initBladeTrail(scene)
   initBlades()
-  initAvatar(scene)
-  showAvatar()
+  initAvatar(scene).then(() => {
+    showAvatar()
+    console.log('[Init] Avatar ready')
+  })
   initAudio()
 
   gameState.scoreState.highScore = loadHighScore()
