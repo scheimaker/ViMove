@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { getFruitColor } from './fruit-models'
 
 // ============================================================================
 // Particle Types
@@ -19,15 +20,6 @@ const GRAVITY = -15
 let scene: THREE.Scene | null = null
 const particles: Particle[] = []
 
-// Fruit juice colors with gradients
-const FRUIT_JUICE_COLORS: Record<string, { core: number, outer: number, mist: number }> = {
-  apple: { core: 0xff3333, outer: 0xff6666, mist: 0xffaaaa },
-  orange: { core: 0xff8800, outer: 0xffaa44, mist: 0xffddaa },
-  watermelon: { core: 0xff5555, outer: 0x33aa33, mist: 0xaaffaa },
-  banana: { core: 0xffee00, outer: 0xffff66, mist: 0xffffcc },
-  pineapple: { core: 0xddaa00, outer: 0xffcc44, mist: 0xffeeaa },
-}
-
 // ============================================================================
 // Initialization
 // ============================================================================
@@ -44,7 +36,7 @@ export function initParticles(threeScene: THREE.Scene): void {
 export function createJuiceSplash(position: THREE.Vector3, fruitType: string): void {
   if (!scene) return
   
-  const colors = FRUIT_JUICE_COLORS[fruitType] || { 
+  const colors = getFruitColor(fruitType as any) || { 
     core: 0xffffff, 
     outer: 0xffffff, 
     mist: 0xffffff 

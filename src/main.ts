@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { initPoseCapture } from './core/pose-capture'
 import { update as updateMotionDetector, startCalibration, onSwipe, isCalibrated } from './core/motion-detector'
 import type { SwipeEvent } from './core/types'
-import { preloadFruits } from './game/fruit-models'
+import { loadFruitModels } from './game/fruit-models'
 import { 
   initPhysics, 
   stepPhysics, 
@@ -582,7 +582,7 @@ async function init() {
   setupStateMachineTransitions()
 
   console.log('[Init] Loading fruit models...')
-  await preloadFruits()
+  await loadFruitModels()
   showAssetsLoaded()
 
   console.log('[Init] Initializing physics...')
