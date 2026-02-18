@@ -199,45 +199,36 @@ function applyPoseToSkeleton(): void {
     return null
   }
   
-  // Common bone naming conventions
-  const leftArmBones = [
-    'leftupperarm', 'UpperArm_L', 'L_UpperArm', 'upperarm_l', 
-    'left_arm', 'LeftArm', 'DEF-upperarm.L', 'upperarm.L',
-    'arm_l', 'leftshoulder', 'Shoulder_L'
-  ]
+  // Exact bone names from the girl model
+  const leftArmBones = ['LeftArm', 'leftarm']
   
-  const leftForearmBones = [
-    'leftlowerarm', 'LowerArm_L', 'L_LowerArm', 'lowerarm_l',
-    'left_forearm', 'LeftForeArm', 'DEF-forearm.L', 'forearm.L',
-    'forearm_l', 'hand_l', 'LeftHand'
-  ]
+  const leftForearmBones = ['LeftForeArm', 'leftforearm', 'LeftForearm']
   
-  const rightArmBones = [
-    'rightupperarm', 'UpperArm_R', 'R_UpperArm', 'upperarm_r',
-    'right_arm', 'RightArm', 'DEF-upperarm.R', 'upperarm.R',
-    'arm_r', 'rightshoulder', 'Shoulder_R'
-  ]
+  const rightArmBones = ['RightArm', 'rightarm']
   
-  const rightForearmBones = [
-    'rightlowerarm', 'LowerArm_R', 'R_LowerArm', 'lowerarm_r',
-    'right_forearm', 'RightForeArm', 'DEF-forearm.R', 'forearm.R',
-    'forearm_r', 'hand_r', 'RightHand'
-  ]
+  const rightForearmBones = ['RightForeArm', 'rightforearm', 'RightForearm']
+  
+  // Also try to find hand bones for sword attachment
+  const leftHandBones = ['LeftHand', 'lefthand']
+  const rightHandBones = ['RightHand', 'righthand']
   
   // Find bones
   const leftUpperArm = findBone(leftArmBones)
   const leftForearm = findBone(leftForearmBones)
   const rightUpperArm = findBone(rightArmBones)
   const rightForearm = findBone(rightForearmBones)
+  const leftHand = findBone(leftHandBones)
+  const rightHand = findBone(rightHandBones)
   
   // Log found bones once
   if (!(applyPoseToSkeleton as any)['logged']) {
-    console.log('[Avatar] Bone mapping:')
-    console.log('  Left Upper Arm:', leftUpperArm?.name || 'NOT FOUND')
-    console.log('  Left Forearm:', leftForearm?.name || 'NOT FOUND')
-    console.log('  Right Upper Arm:', rightUpperArm?.name || 'NOT FOUND')
-    console.log('  Right Forearm:', rightForearm?.name || 'NOT FOUND')
-    console.log('[Avatar] All available bones:', allBoneNames)
+    console.log('[Avatar] Bone mapping results:')
+    console.log('  Left Upper Arm:', leftUpperArm?.name || 'NOT FOUND', leftUpperArm ? '✓' : '✗')
+    console.log('  Left Forearm:', leftForearm?.name || 'NOT FOUND', leftForearm ? '✓' : '✗')
+    console.log('  Right Upper Arm:', rightUpperArm?.name || 'NOT FOUND', rightUpperArm ? '✓' : '✗')
+    console.log('  Right Forearm:', rightForearm?.name || 'NOT FOUND', rightForearm ? '✓' : '✗')
+    console.log('  Left Hand:', leftHand?.name || 'NOT FOUND', leftHand ? '✓' : '✗')
+    console.log('  Right Hand:', rightHand?.name || 'NOT FOUND', rightHand ? '✓' : '✗')
     ;(applyPoseToSkeleton as any)['logged'] = true
   }
   
