@@ -577,23 +577,34 @@ async function init() {
 
   gameLoop()
 
+  console.log('[Init] Initializing UI overlay...')
   initUIOverlay()
+  console.log('[Init] UI overlay ready')
+
+  console.log('[Init] Initializing particles...')
   initParticles(scene)
+  console.log('[Init] Particles ready')
+
+  console.log('[Init] Initializing blade trail...')
   initBladeTrail(scene)
+  console.log('[Init] Blade trail ready')
+
+  console.log('[Init] Initializing blades...')
   initBlades()
+  console.log('[Init] Blades ready')
   
-  // Load avatar with error handling
-  console.log('[Init] Loading avatar...')
-  try {
-    await initAvatar(scene)
+  // Load avatar in background (don't block)
+  console.log('[Init] Loading avatar in background...')
+  initAvatar(scene).then(() => {
     showAvatar()
-    console.log('[Init] Avatar loaded successfully')
-  } catch (error) {
-    console.error('[Init] Avatar failed to load:', error)
-    // Continue without avatar - game still works
-  }
-  
+    console.log('[Init] Avatar loaded in background')
+  }).catch((error) => {
+    console.error('[Init] Avatar load failed:', error)
+  })
+
+  console.log('[Init] Initializing audio...')
   initAudio()
+  console.log('[Init] Audio ready')
 
   gameState.scoreState.highScore = loadHighScore()
 
@@ -602,6 +613,7 @@ async function init() {
   console.log('[Init] Loading fruit models...')
   await loadFruitModels()
   showAssetsLoaded()
+  console.log('[Init] Fruit models loaded')
 
   console.log('[Init] Initializing physics...')
   await initPhysics()
