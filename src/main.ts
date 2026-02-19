@@ -633,10 +633,12 @@ async function init() {
     console.error('[Init] Physics initialization failed')
   }
 
-  console.log('[Init] Initializing pose capture...')
-  try {
-    await initPoseCapture()
-    console.log('[Init] Pose capture ready')
+   console.log('[Init] Initializing pose capture...')
+   try {
+     console.log('[Init] Calling initPoseCapture...')
+     await initPoseCapture()
+     console.log('[Init] Pose capture initialized successfully')
+     console.log('[Init] Pose capture ready')
 
     onSwipe((event: SwipeEvent) => {
       if (isInState(GameState.PLAYING)) {

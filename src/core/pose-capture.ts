@@ -115,23 +115,27 @@ async function requestCamera(): Promise<void> {
 }
 
 function startDetectionLoop(): void {
-  const detect = () => {
-    if (!state.isInitialized || !state.video || !state.poseLandmarker) {
-      requestAnimationFrame(detect)
-      return
-    }
+   console.log('[PoseCapture] Starting detection loop')
+   const detect = () => {
+     if (!state.isInitialized || !state.video || !state.poseLandmarker) {
+       requestAnimationFrame(detect)
+       return
+     }
 
-    const startTime = performance.now()
-    const timestamp = Date.now()
+     const startTime = performance.now()
+     const timestamp = Date.now()
 
-    try {
-      const result = state.poseLandmarker.detectForVideo(state.video, startTime)
+     try {
+       const result = state.poseLandmarker.detectForVideo(state.video, startTime)
+       console.log('[PoseCapture] detectForVideo called, result:', result ? 'received' : 'null')
 
       if (result.landmarks && result.landmarks.length > 0) {
+        console.log('[PoseCapture] Detection result received, landmarks:', result.landmarks.length)
         const landmarks = result.landmarks[0]
         const worldLandmarks = result.worldLandmarks?.[0] || []
 
         const confidence = calculateConfidence(landmarks)
+        console.log('[PoseCapture] Calculated confidence:', confidence)
 
         poseBuffer.update({
           landmarks,

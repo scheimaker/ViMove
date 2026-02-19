@@ -10,9 +10,13 @@ class PoseBuffer {
   }
 
   update(data: PoseData): void {
+    console.log('[PoseBuffer] Received pose data, confidence:', data.confidence, 'landmarks:', data.landmarks?.length)
+    
     this.state.current = data
     this.state.lastUpdate = Date.now()
     this.state.isTracking = data.confidence > 0.3
+    
+    console.log('[PoseBuffer] isTracking:', this.state.isTracking)
   }
 
   getLatest(): PoseData | null {
