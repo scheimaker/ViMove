@@ -570,6 +570,7 @@ function updateFpsCounter() {
 // ============================================================================
 
 async function init() {
+  console.log('[Init] ========== STARTING INITIALIZATION ==========')
   console.log('[Init] ViMove - Fruit Ninja with Pose Estimation')
   console.log('[Init] Canvas:', canvas.width, 'x', canvas.height)
   console.log('[Init] WebGL Renderer:', renderer.getContext().getParameter(renderer.getContext().VERSION))
@@ -633,12 +634,12 @@ async function init() {
     console.error('[Init] Physics initialization failed')
   }
 
-   console.log('[Init] Initializing pose capture...')
-   try {
-     console.log('[Init] Calling initPoseCapture...')
-     await initPoseCapture()
-     console.log('[Init] Pose capture initialized successfully')
-     console.log('[Init] Pose capture ready')
+  console.log('[Init] Initializing pose capture...')
+  try {
+    console.log('[Init] About to call initPoseCapture...')
+    await initPoseCapture()
+    console.log('[Init] Pose capture initialized successfully')
+    console.log('[Init] Pose capture ready')
 
     onSwipe((event: SwipeEvent) => {
       if (isInState(GameState.PLAYING)) {
@@ -649,7 +650,10 @@ async function init() {
 
     transitionTo(GameState.MENU)
   } catch (error) {
-    console.error('[Init] Pose capture initialization failed:', error)
+    console.error('[Init] initPoseCapture FAILED:', error)
+    // Continue anyway - game should work without pose
+    console.log('[Init] Continuing without pose capture...')
+    transitionTo(GameState.MENU)
   }
 }
 
