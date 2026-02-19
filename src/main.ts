@@ -666,6 +666,17 @@ function setupStateMachineTransitions(): void {
     hideGameOver()
     resetGameState()
     startCalibration()
+    
+    // Add skip button temporarily for debugging
+    const skipBtn = document.createElement('button')
+    skipBtn.textContent = 'Skip Calibration'
+    skipBtn.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; font-size: 16px; z-index: 9999; background: #ff6b6b; color: white; border: none; border-radius: 4px; cursor: pointer;'
+    skipBtn.onclick = () => {
+      console.log('[Debug] Skipping calibration')
+      transitionTo(GameState.PLAYING)
+      skipBtn.remove()
+    }
+    document.body.appendChild(skipBtn)
   })
 
   onStateEnter(GameState.PLAYING, () => {

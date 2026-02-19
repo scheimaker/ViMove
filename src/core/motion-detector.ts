@@ -52,10 +52,12 @@ export function startCalibration(): void {
 export function update(): void {
   const poseData = poseBuffer.getLatest()
   if (!poseData || !poseBuffer.isTracking()) {
+    console.log('[MotionDetector] No pose data')
     return
   }
 
   if (state.isCalibrating) {
+    console.log('[MotionDetector] Calibration update, elapsed:', Date.now() - state.calibrationStartTime)
     updateCalibration(poseData.landmarks)
     return
   }
@@ -86,6 +88,9 @@ export function update(): void {
 
 function updateCalibration(landmarks: NormalizedLandmark[]): void {
   const elapsed = Date.now() - state.calibrationStartTime
+  const progress = elapsed / CALIBRATION_DURATION_MS
+
+  console.log('[Calibration] Progress:', (progress * 100).toFixed(0) + '%', 'Elapsed:', elapsed + 'ms')
 
   if (elapsed >= CALIBRATION_DURATION_MS) {
     const leftShoulder = landmarks[LEFT_SHOULDER_INDEX]
@@ -94,6 +99,15 @@ function updateCalibration(landmarks: NormalizedLandmark[]): void {
     const rightHip = landmarks[RIGHT_HIP_INDEX]
     const leftAnkle = landmarks[LEFT_ANKLE_INDEX]
     const rightAnkle = landmarks[RIGHT_ANKLE_INDEX]
+
+    console.log('[Calibration] Checking landmarks:', {
+      leftShoulder: leftShoulder?.visibility,
+      rightShoulder: rightShoulder?.visibility,
+      leftHip: leftHip?.visibility,
+      rightHip: rightHip?.visibility,
+      leftAnkle: leftAnkle?.visibility,
+      rightAnkle: rightAnkle?.visibility
+    })
 
     if (leftShoulder && rightShoulder && leftHip && rightHip && leftAnkle && rightAnkle) {
       const shoulderMidY = (leftShoulder.y + rightShoulder.y) / 2
