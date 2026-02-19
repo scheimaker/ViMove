@@ -651,10 +651,19 @@ async function init() {
     transitionTo(GameState.MENU)
   } catch (error) {
     console.error('[Init] initPoseCapture FAILED:', error)
+    
+    // Show error on screen
+    const errorDiv = document.createElement('div')
+    errorDiv.style.cssText = 'position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #ff4444; color: white; padding: 20px; border-radius: 8px; z-index: 99999; font-size: 18px; text-align: center;'
+    errorDiv.innerHTML = '<b>Camera Error</b><br><br>' + error + '<br><br><button onclick="location.reload()" style="padding: 10px 20px; font-size: 16px; cursor: pointer;">Retry</button>'
+    document.body.appendChild(errorDiv)
+    
     // Continue anyway - game should work without pose
     console.log('[Init] Continuing without pose capture...')
     transitionTo(GameState.MENU)
   }
+
+  console.log('[Init] ========== INITIALIZATION COMPLETE ==========')
 }
 
 function setupStateMachineTransitions(): void {

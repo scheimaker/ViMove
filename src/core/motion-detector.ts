@@ -8,6 +8,8 @@ const DIRECTION_CONE_DEGREES = 50
 const DEBOUNCE_MS = 150
 const CALIBRATION_DURATION_MS = 3000
 
+let noPoseDataCount = 0
+
 const LEFT_INDEX_FINGER_INDEX = 19
 const RIGHT_INDEX_FINGER_INDEX = 20
 const LEFT_SHOULDER_INDEX = 11
@@ -52,7 +54,10 @@ export function startCalibration(): void {
 export function update(): void {
   const poseData = poseBuffer.getLatest()
   if (!poseData || !poseBuffer.isTracking()) {
-    console.log('[MotionDetector] No pose data')
+    noPoseDataCount++
+    if (noPoseDataCount % 60 === 1) {
+      console.log('[MotionDetector] No pose data (frame', noPoseDataCount, ')')
+    }
     return
   }
 
