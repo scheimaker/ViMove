@@ -570,76 +570,92 @@ function updateFpsCounter() {
 // ============================================================================
 
 async function init() {
+  const loadingOverlay = document.createElement('div')
+  loadingOverlay.id = 'loading-overlay'
+  loadingOverlay.style.cssText = `
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.9);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 99999;
+    color: white;
+    font-family: Arial, sans-serif;
+  `
+  loadingOverlay.innerHTML = '<h2>Loading ViMove...</h2><div id="loading-status">Starting...</div>'
+  document.body.appendChild(loadingOverlay)
+  
+  const statusDiv = document.getElementById('loading-status')!
+  
+  const updateStatus = (msg: string) => {
+    statusDiv.textContent = msg
+    console.log('[Init]', msg)
+  }
+  
+  updateStatus('Starting initialization...')
   console.log('[Init] ========== STARTING INITIALIZATION ==========')
   console.log('[Init] ViMove - Fruit Ninja with Pose Estimation')
   console.log('[Init] Canvas:', canvas.width, 'x', canvas.height)
   console.log('[Init] WebGL Renderer:', renderer.getContext().getParameter(renderer.getContext().VERSION))
-  console.log('[Init] Starting game loop...')
 
+  updateStatus('Starting game loop...')
   gameLoop()
 
-  console.log('[Init] Initializing UI overlay...')
+  updateStatus('Initializing UI...')
   initUIOverlay()
-  console.log('[Init] UI overlay ready')
 
-  console.log('[Init] Initializing particles...')
+  updateStatus('Initializing particles...')
   initParticles(scene)
-  console.log('[Init] Particles ready')
 
-  console.log('[Init] Initializing blade trail...')
+  updateStatus('Initializing blade trail...')
   initBladeTrail(scene)
-  console.log('[Init] Blade trail ready')
 
-  console.log('[Init] Initializing blades...')
+  updateStatus('Initializing blades...')
   initBlades()
-  console.log('[Init] Blades ready')
   
   // Load avatar in background (don't block)
-  console.log('[Init] Loading avatar in background...')
+  updateStatus('Loading avatar...')
   initAvatar(scene).then(() => {
     showAvatar()
-    console.log('[Init] Avatar loaded in background')
+    updateStatus('Avatar loaded')
   }).catch((error) => {
     console.error('[Init] Avatar load failed:', error)
   })
 
-  console.log('[Init] Initializing audio...')
+  updateStatus('Initializing audio...')
   initAudio()
-  console.log('[Init] Audio ready')
 
   gameState.scoreState.highScore = loadHighScore()
 
   setupStateMachineTransitions()
 
-  console.log('[Init] Loading fruit models...')
+  updateStatus('Loading fruit models...')
   await loadFruitModels()
   showAssetsLoaded()
-  console.log('[Init] Fruit models loaded')
 
-  console.log('[Init] Initializing physics...')
+  updateStatus('Initializing physics...')
   await initPhysics()
   
   if (isPhysicsReady()) {
     showPhysicsReady()
-    console.log('[Init] Physics ready')
     
     initSpawner(scene)
-    console.log('[Init] Spawner initialized')
-
     initCutter(scene, camera)
-    console.log('[Init] Cutter initialized')
-
     setupGameCallbacks()
   } else {
     console.error('[Init] Physics initialization failed')
   }
 
-  console.log('[Init] Initializing pose capture...')
+  updateStatus('Initializing pose capture...')
   try {
     console.log('[Init] About to call initPoseCapture...')
     await initPoseCapture()
-    console.log('[Init] Pose capture initialized successfully')
-    console.log('[Init] Pose capture ready')
+    updateStatus('Pose capture ready!')
 
     onSwipe((event: SwipeEvent) => {
       if (isInState(GameState.PLAYING)) {
@@ -648,19 +664,27 @@ async function init() {
       }
     })
 
+    updateStatus('Complete!')
+    setTimeout(() => {
+      loadingOverlay.remove()
+    }, 500)
+
     transitionTo(GameState.MENU)
   } catch (error) {
     console.error('[Init] initPoseCapture FAILED:', error)
     
-    // Show error on screen
-    const errorDiv = document.createElement('div')
-    errorDiv.style.cssText = 'position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #ff4444; color: white; padding: 20px; border-radius: 8px; z-index: 99999; font-size: 18px; text-align: center;'
-    errorDiv.innerHTML = '<b>Camera Error</b><br><br>' + error + '<br><br><button onclick="location.reload()" style="padding: 10px 20px; font-size: 16px; cursor: pointer;">Retry</button>'
-    document.body.appendChild(errorDiv)
+    updateStatus('Camera Error: ' + error)
+    loadingOverlay.innerHTML = `
+      <h2 style="color: #ff6b6b;">Camera Error</h2>
+      <p style="margin: 20px; font-size: 16px; max-width: 500px; text-align: center;">${error}</p>
+      <button onclick="location.reload()" style="padding: 15px 30px; font-size: 18px; cursor: pointer; border-radius: 8px; border: none; background: #4CAF50; color: white;">Retry</button>
+    `
     
-    // Continue anyway - game should work without pose
     console.log('[Init] Continuing without pose capture...')
-    transitionTo(GameState.MENU)
+    setTimeout(() => {
+      loadingOverlay.remove()
+      transitionTo(GameState.MENU)
+    }, 2000)
   }
 
   console.log('[Init] ========== INITIALIZATION COMPLETE ==========')
