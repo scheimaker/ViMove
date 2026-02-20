@@ -651,56 +651,29 @@ async function init() {
     console.error('[Init] Physics initialization failed')
   }
 
-  updateStatus('Initializing pose capture...')
-  try {
-    console.log('[Init] About to call initPoseCapture...')
-    await initPoseCapture()
+  updateStatus('Starting pose capture in background...')
+  initPoseCapture().then(() => {
     updateStatus('Pose capture ready!')
-
+    console.log('[Init] Pose capture initialized')
+    
     onSwipe((event: SwipeEvent) => {
       if (isInState(GameState.PLAYING)) {
         console.log('[Game] Swipe detected:', event)
         handleSwipe(event)
       }
     })
+  }).catch((error) => {
+    console.error('[Init] Pose capture failed:', error)
+    updateStatus('Pose capture unavailable - use keyboard')
+  })
 
-    updateStatus('Complete!')
-    setTimeout(() => {
-      loadingOverlay.remove()
-    }, 500)
-
+  // Don't wait for pose capture - continue immediately
+  updateStatus('Complete!')
+  setTimeout(() => {
+    const overlay = document.getElementById('loading-overlay')
+    if (overlay) overlay.remove()
     transitionTo(GameState.MENU)
-  } catch (error) {
-    console.error('[Init] initPoseCapture FAILED:', error)
-    
-    updateStatus('Camera Error: ' + error)
-    loadingOverlay.innerHTML = `
-      <h2 style="color: #ff6b6b;">Camera Error</h2>
-      <p style="margin: 20px; font-size: 16px; max-width: 500px; text-align: center;">${error}</p>
-      <div style="display: flex; gap: 15px; justify-content: center; margin-top: 30px;">
-        <button id="retry-btn" style="padding: 15px 30px; font-size: 18px; cursor: pointer; border-radius: 8px; border: none; background: #4CAF50; color: white;">Retry</button>
-        <button id="play-without-camera-btn" style="padding: 15px 30px; font-size: 18px; cursor: pointer; border-radius: 8px; border: none; background: #ff9800; color: white;">Play Without Camera</button>
-      </div>
-    `
-    
-    const retryBtn = document.getElementById('retry-btn')
-    const playWithoutCameraBtn = document.getElementById('play-without-camera-btn')
-    
-    if (retryBtn) {
-      retryBtn.addEventListener('click', () => {
-        console.log('[Init] User clicked Retry')
-        location.reload()
-      })
-    }
-    
-    if (playWithoutCameraBtn) {
-      playWithoutCameraBtn.addEventListener('click', () => {
-        console.log('[Init] User clicked Play Without Camera - continuing without pose capture...')
-        loadingOverlay.remove()
-        transitionTo(GameState.MENU)
-      })
-    }
-  }
+  }, 1000)
 
   console.log('[Init] ========== INITIALIZATION COMPLETE ==========')
 }
