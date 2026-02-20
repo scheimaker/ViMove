@@ -22,6 +22,15 @@ let currentPose: {
   rightWrist: THREE.Vector3
 } | null = null
 
+// Smoothed positions for interpolation
+let smoothedLeftShoulder = new THREE.Vector3()
+let smoothedLeftElbow = new THREE.Vector3()
+let smoothedLeftWrist = new THREE.Vector3()
+let smoothedRightShoulder = new THREE.Vector3()
+let smoothedRightElbow = new THREE.Vector3()
+let smoothedRightWrist = new THREE.Vector3()
+const SMOOTHING = 0.4  // Higher = smoother but more lag
+
 // Default T-pose rotations (to restore when no tracking)
 const defaultRotations: Map<string, THREE.Quaternion> = new Map()
 
@@ -166,9 +175,22 @@ export function updateAvatar(landmarks: NormalizedLandmark[] | null): void {
   const leftWrist = toPos(landmarks[RIGHT_WRIST])
   const rightWrist = toPos(landmarks[LEFT_WRIST])
   
+  // Smooth the positions
+  smoothedLeftShoulder.lerp(leftShoulder, SMOOTHING)
+  smoothedLeftElbow.lerp(leftElbow, SMOOTHING)
+  smoothedLeftWrist.lerp(leftWrist, SMOOTHING)
+  smoothedRightShoulder.lerp(rightShoulder, SMOOTHING)
+  smoothedRightElbow.lerp(rightElbow, SMOOTHING)
+  smoothedRightWrist.lerp(rightWrist, SMOOTHING)
+  
+  // Use smoothed positions for currentPose
   currentPose = {
-    leftShoulder, leftElbow, leftWrist,
-    rightShoulder, rightElbow, rightWrist
+    leftShoulder: smoothedLeftShoulder,
+    leftElbow: smoothedLeftElbow,
+    leftWrist: smoothedLeftWrist,
+    rightShoulder: smoothedRightShoulder,
+    rightElbow: smoothedRightElbow,
+    rightWrist: smoothedRightWrist
   }
   
   // Apply to skeleton
@@ -263,14 +285,17 @@ function applyPoseToSkeleton(): void {
 ;(applyPoseToSkeleton as any)['logged'] = false
 
 function applyRotationToBone(bone: THREE.Bone, direction: THREE.Vector3, _debugName: string): void {
-  // Calculate angle from default "down" direction to current direction
-  const defaultDir = new THREE.Vector3(0, -1, 0)  // Arm points down by default
+  if (!direction || !Number.isFinite(direction.x) || !Number.isFinite(direction.y)) {
+    return
+  }
   
-  const quaternion = new THREE.Quaternion()
-  quaternion.setFromUnitVectors(defaultDir, direction.normalize())
+  const defaultDir = new THREE.Vector3(0, -1, 0)
+  const normalizedDir = direction.clone().normalize()
   
-  // Apply directly, not slerp (slerp was too subtle)
-  bone.quaternion.copy(quaternion)
+  const targetQuat = new THREE.Quaternion()
+  targetQuat.setFromUnitVectors(defaultDir, normalizedDir)
+  
+  bone.quaternion.slerp(targetQuat, 0.3)
 }
 
 export function updateAvatarAnimation(deltaTime: number): void {
