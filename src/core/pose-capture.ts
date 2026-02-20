@@ -1,22 +1,33 @@
-console.log('[PoseCapture] Module loading...')
+type PoseLandmarkerType = any
 
-import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision'
+// PINNED version
+const MODEL_PATH = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'
+const WASM_PATH = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32/wasm'
+
 import type { NormalizedLandmark } from './types'
 import { poseBuffer } from './pose-buffer'
 
-console.log('[PoseCapture] Imports complete')
+console.log('[PoseCapture] ========== MODULE LOADING ==========')
 
-const MODEL_PATH = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'
-const WASM_PATH = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm'
-
-console.log('[PoseCapture] Constants defined - MODEL_PATH:', MODEL_PATH)
-console.log('[PoseCapture] Constants defined - WASM_PATH:', WASM_PATH)
+// Utility: Promise with timeout
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      console.error('[PoseCapture] TIMEOUT:', message)
+      reject(new Error(message))
+    }, ms)
+    promise.then(
+      (val) => { clearTimeout(timer); resolve(val) },
+      (err) => { clearTimeout(timer); reject(err) }
+    )
+  })
+}
 
 interface PoseCaptureState {
   video: HTMLVideoElement | null
   canvas: HTMLCanvasElement | null
   ctx: CanvasRenderingContext2D | null
-  poseLandmarker: PoseLandmarker | null
+  poseLandmarker: PoseLandmarkerType | null
   isInitialized: boolean
   lastDetectionTime: number
   trackingLostStart: number
@@ -36,132 +47,151 @@ const state: PoseCaptureState = {
 
 const POSE_CONNECTIONS = [
   [0, 1], [0, 4], [1, 2], [2, 3], [3, 7], [4, 5], [5, 6], [6, 8],
-  [9, 10], [11, 12], [11, 13], [11, 23], [12, 14], [12, 24],
-  [13, 15], [14, 16], [15, 17], [15, 19], [15, 21], [16, 18],
-  [16, 20], [16, 22], [17, 19], [18, 20], [23, 24], [23, 25],
-  [24, 26], [25, 27], [26, 28], [27, 29], [27, 31], [28, 30],
-  [28, 32], [29, 31], [30, 32]
+  [9, 10], [11, 12], [11, 13], [13, 15], [12, 14], [14, 16],
+  [11, 23], [12, 24], [23, 24], [23, 25], [24, 26], [25, 27], [26, 28],
+  [27, 29], [28, 30], [29, 31], [30, 32]
 ]
 
 export async function initPoseCapture(): Promise<void> {
-  // VERY FIRST LOG - before anything else
   console.log('[PoseCapture] ========== INIT POSE CAPTURE CALLED ==========')
   console.log('[PoseCapture] Date:', new Date().toISOString())
-  console.log('[PoseCapture] Navigator.userAgent:', navigator.userAgent)
   
   try {
-    console.log('[PoseCapture] About to load MediaPipe...')
-    console.log('[PoseCapture] WASM_PATH:', WASM_PATH)
-    console.log('[PoseCapture] MODEL_PATH:', MODEL_PATH)
-    
-    console.log('[PoseCapture] Calling FilesetResolver.forVisionTasks...')
-    const vision = await FilesetResolver.forVisionTasks(WASM_PATH)
-    console.log('[PoseCapture] FilesetResolver ready')
-    
-    console.log('[PoseCapture] Creating PoseLandmarker...')
-    state.poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
-      baseOptions: {
-        modelAssetPath: MODEL_PATH,
-        delegate: 'GPU',
-      },
-      runningMode: 'VIDEO',
-      numPoses: 1,
-    })
+    // STEP 1: Dynamic import MediaPipe
+    console.log('[PoseCapture] Step 1: Loading MediaPipe module...')
+    const visionModule = await withTimeout(
+      import('@mediapipe/tasks-vision'),
+      30000,  // 30 seconds for module
+      'MediaPipe module import timed out after 30s'
+    )
+    const { FilesetResolver, PoseLandmarker } = visionModule
+    console.log('[PoseCapture] Step 1 COMPLETE: MediaPipe module loaded')
 
-    console.log('[PoseCapture] MediaPipe initialized')
+    // STEP 2: Load WASM
+    console.log('[PoseCapture] Step 2: Loading WASM from:', WASM_PATH)
+    const vision = await withTimeout(
+      FilesetResolver.forVisionTasks(WASM_PATH),
+      30000,  // 30 seconds for WASM
+      'WASM loading timed out after 30s - check network connection'
+    )
+    console.log('[PoseCapture] Step 2 COMPLETE: WASM loaded')
 
-    console.log('[PoseCapture] Looking for DOM elements...')
+    // STEP 3: Create PoseLandmarker (try GPU, fallback to CPU)
+    console.log('[PoseCapture] Step 3: Creating PoseLandmarker...')
+    let poseLandmarker: PoseLandmarkerType
+    
+    // Try GPU first
+    try {
+      console.log('[PoseCapture] Trying GPU delegate...')
+      poseLandmarker = await withTimeout(
+        PoseLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: MODEL_PATH,
+            delegate: 'GPU',
+          },
+          runningMode: 'VIDEO',
+          numPoses: 1,
+        }),
+        45000,  // 45 seconds for model (can be slow)
+        'PoseLandmarker GPU creation timed out'
+      )
+      console.log('[PoseCapture] GPU delegate SUCCESS')
+    } catch (gpuError) {
+      console.warn('[PoseCapture] GPU delegate FAILED, trying CPU:', gpuError)
+      // Fallback to CPU
+      poseLandmarker = await withTimeout(
+        PoseLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: MODEL_PATH,
+            delegate: 'CPU',
+          },
+          runningMode: 'VIDEO',
+          numPoses: 1,
+        }),
+        60000,  // 60 seconds for CPU (slower)
+        'PoseLandmarker CPU creation timed out'
+      )
+      console.log('[PoseCapture] CPU delegate SUCCESS (fallback)')
+    }
+    
+    state.poseLandmarker = poseLandmarker
+    console.log('[PoseCapture] Step 3 COMPLETE: PoseLandmarker ready')
+
+    // STEP 4: Get DOM elements
+    console.log('[PoseCapture] Step 4: Getting DOM elements...')
     state.video = document.getElementById('camera-feed') as HTMLVideoElement
     state.canvas = document.getElementById('pose-overlay') as HTMLCanvasElement
-    state.ctx = state.canvas.getContext('2d')
-
-    console.log('[PoseCapture] DOM elements found - video:', !!state.video, 'canvas:', !!state.canvas, 'ctx:', !!state.ctx)
+    state.ctx = state.canvas?.getContext('2d')
 
     if (!state.video || !state.canvas || !state.ctx) {
-      throw new Error('Required DOM elements not found')
+      throw new Error('Required DOM elements not found (camera-feed, pose-overlay)')
     }
+    console.log('[PoseCapture] Step 4 COMPLETE: DOM elements found')
 
-    console.log('[PoseCapture] Requesting camera access...')
+    // STEP 5: Request camera
+    console.log('[PoseCapture] Step 5: Requesting camera...')
     await requestCamera()
+    console.log('[PoseCapture] Step 5 COMPLETE: Camera ready')
 
+    // STEP 6: Start detection
     state.isInitialized = true
-    console.log('[PoseCapture] State marked as initialized')
-    
-    console.log('[PoseCapture] Starting detection loop...')
     startDetectionLoop()
+    console.log('[PoseCapture] Step 6 COMPLETE: Detection loop started')
 
-    console.log('[PoseCapture] Initialization complete')
+    console.log('[PoseCapture] ========== INITIALIZATION COMPLETE ==========')
   } catch (error) {
-    console.error('[PoseCapture] Initialization failed:', error)
-    console.error('[PoseCapture] Error stack:', error instanceof Error ? error.stack : 'no stack')
-    showError('Failed to initialize pose tracking. Please refresh the page.')
+    console.error('[PoseCapture] ========== INITIALIZATION FAILED ==========')
+    console.error('[PoseCapture] Error:', error)
     throw error
   }
 }
 
 async function requestCamera(): Promise<void> {
   try {
-    console.log('[PoseCapture] Requesting camera...')
-
+    console.log('[PoseCapture] Requesting camera permission...')
+    
     const stream = await navigator.mediaDevices.getUserMedia({
       video: {
         width: { ideal: 640 },
         height: { ideal: 480 },
         frameRate: { ideal: 24, max: 24 },
-        facingMode: 'user',
       },
-      audio: false,
     })
 
-    if (!state.video) {
-      throw new Error('Video element not found')
-    }
+    state.video!.srcObject = stream
+    await state.video!.play()
 
-    state.video.srcObject = stream
-    await state.video.play()
+    console.log('[PoseCapture] Camera permission granted')
+    console.log('[PoseCapture] Video dimensions:', state.video!.videoWidth, 'x', state.video!.videoHeight)
 
-    if (state.canvas) {
-      state.canvas.width = state.video.videoWidth
-      state.canvas.height = state.video.videoHeight
-    }
-
-    hideError()
-    console.log('[PoseCapture] Camera ready:', state.video.videoWidth, 'x', state.video.videoHeight)
+    state.canvas!.width = state.video!.videoWidth
+    state.canvas!.height = state.video!.videoHeight
   } catch (error) {
     console.error('[PoseCapture] Camera request failed:', error)
-    
-    if (error instanceof Error && error.name === 'NotAllowedError') {
-      showError('Camera access denied. Please allow camera access and refresh the page.')
-    } else {
-      showError('Failed to access camera. Please check your camera is not in use.')
-    }
-    
-    throw error
+    throw new Error('Camera access denied. Please allow camera permission and refresh.')
   }
 }
 
 function startDetectionLoop(): void {
-   console.log('[PoseCapture] Starting detection loop')
-   const detect = () => {
-     if (!state.isInitialized || !state.video || !state.poseLandmarker) {
-       requestAnimationFrame(detect)
-       return
-     }
+  console.log('[PoseCapture] Starting detection loop...')
 
-     const startTime = performance.now()
-     const timestamp = Date.now()
+  async function detect() {
+    if (!state.isInitialized || !state.video || !state.poseLandmarker) {
+      requestAnimationFrame(detect)
+      return
+    }
 
-     try {
-       const result = state.poseLandmarker.detectForVideo(state.video, startTime)
-       console.log('[PoseCapture] detectForVideo called, result:', result ? 'received' : 'null')
+    const startTime = performance.now()
+    const timestamp = Date.now()
+
+    try {
+      const result = state.poseLandmarker.detectForVideo(state.video, startTime)
 
       if (result.landmarks && result.landmarks.length > 0) {
-        console.log('[PoseCapture] Detection result received, landmarks:', result.landmarks.length)
         const landmarks = result.landmarks[0]
         const worldLandmarks = result.worldLandmarks?.[0] || []
 
         const confidence = calculateConfidence(landmarks)
-        console.log('[PoseCapture] Calculated confidence:', confidence)
 
         poseBuffer.update({
           landmarks,
@@ -196,121 +226,97 @@ function startDetectionLoop(): void {
 }
 
 function calculateConfidence(landmarks: NormalizedLandmark[]): number {
-  const visibilitySum = landmarks.reduce((sum, lm) => sum + (lm.visibility ?? 0), 0)
-  return visibilitySum / landmarks.length
+  const keyIndices = [11, 12, 15, 16, 23, 24] // shoulders, wrists, hips
+  let totalVisibility = 0
+  let count = 0
+
+  for (const idx of keyIndices) {
+    if (landmarks[idx] && landmarks[idx].visibility !== undefined) {
+      totalVisibility += landmarks[idx].visibility!
+      count++
+    }
+  }
+
+  return count > 0 ? totalVisibility / count : 0
 }
 
 function handleTrackingLost(): void {
-  const now = Date.now()
-  
   if (state.trackingLostStart === 0) {
-    state.trackingLostStart = now
+    state.trackingLostStart = Date.now()
   }
 
-  const lostDuration = now - state.trackingLostStart
-
-  if (lostDuration > 500) {
+  const elapsed = Date.now() - state.trackingLostStart
+  if (elapsed > 500) {
     showTrackingLost()
-    hidePoseReady()
   }
 
-  if (state.ctx && state.canvas) {
-    state.ctx.clearRect(0, 0, state.canvas.width, state.canvas.height)
-  }
+  poseBuffer.update({
+    landmarks: [],
+    worldLandmarks: [],
+    timestamp: Date.now(),
+    confidence: 0,
+  })
 }
 
 function drawSkeleton(landmarks: NormalizedLandmark[]): void {
   if (!state.ctx || !state.canvas) return
 
-  const ctx = state.ctx
-  const width = state.canvas.width
-  const height = state.canvas.height
+  state.ctx.clearRect(0, 0, state.canvas.width, state.canvas.height)
 
-  ctx.clearRect(0, 0, width, height)
+  // Draw connections
+  state.ctx.strokeStyle = '#00ff00'
+  state.ctx.lineWidth = 2
 
-  ctx.strokeStyle = '#00FF00'
-  ctx.lineWidth = 2
-
-  for (const [startIdx, endIdx] of POSE_CONNECTIONS) {
-    const start = landmarks[startIdx]
-    const end = landmarks[endIdx]
-
-    if (!start || !end) continue
-
-    const startVis = start.visibility ?? 0
-    const endVis = end.visibility ?? 0
-
-    if (startVis < 0.3 || endVis < 0.3) continue
-
-    ctx.beginPath()
-    ctx.moveTo(start.x * width, start.y * height)
-    ctx.lineTo(end.x * width, end.y * height)
-    ctx.stroke()
+  for (const [i, j] of POSE_CONNECTIONS) {
+    const p1 = landmarks[i]
+    const p2 = landmarks[j]
+    if (p1 && p2) {
+      state.ctx.beginPath()
+      state.ctx.moveTo(p1.x * state.canvas.width, p1.y * state.canvas.height)
+      state.ctx.lineTo(p2.x * state.canvas.width, p2.y * state.canvas.height)
+      state.ctx.stroke()
+    }
   }
 
-  ctx.fillStyle = '#FF0000'
-  
-  for (const landmark of landmarks) {
-    const vis = landmark.visibility ?? 0
-    if (vis < 0.3) continue
-
-    ctx.beginPath()
-    ctx.arc(landmark.x * width, landmark.y * height, 3, 0, 2 * Math.PI)
-    ctx.fill()
-  }
-}
-
-function updateLatencyDisplay(latency: number): void {
-  const element = document.querySelector('[data-testid="pose-latency"]')
-  if (element) {
-    element.textContent = `Pose: ${Math.round(latency)}ms`
-  }
-}
-
-function showError(message: string): void {
-  const element = document.querySelector('[data-testid="camera-error"]')
-  if (element) {
-    element.textContent = message
-    ;(element as HTMLElement).style.display = 'block'
-  }
-}
-
-function hideError(): void {
-  const element = document.querySelector('[data-testid="camera-error"]')
-  if (element) {
-    ;(element as HTMLElement).style.display = 'none'
+  // Draw points
+  state.ctx.fillStyle = '#ff0000'
+  for (const lm of landmarks) {
+    state.ctx.beginPath()
+    state.ctx.arc(lm.x * state.canvas.width, lm.y * state.canvas.height, 3, 0, 2 * Math.PI)
+    state.ctx.fill()
   }
 }
 
 function showTrackingLost(): void {
-  const element = document.querySelector('[data-testid="tracking-lost"]')
-  if (element) {
-    ;(element as HTMLElement).style.display = 'block'
-  }
+  const el = document.querySelector('[data-testid="tracking-lost"]') as HTMLElement
+  if (el) el.style.display = 'flex'
 }
 
 function hideTrackingLost(): void {
-  const element = document.querySelector('[data-testid="tracking-lost"]')
-  if (element) {
-    ;(element as HTMLElement).style.display = 'none'
-  }
+  const el = document.querySelector('[data-testid="tracking-lost"]') as HTMLElement
+  if (el) el.style.display = 'none'
 }
 
 function showPoseReady(): void {
-  const element = document.querySelector('[data-testid="pose-ready"]')
-  if (element) {
-    ;(element as HTMLElement).style.display = 'block'
+  const el = document.getElementById('pose-status')
+  if (el) {
+    el.textContent = 'Pose Ready'
+    el.style.color = '#00ff00'
   }
 }
 
-function hidePoseReady(): void {
-  const element = document.querySelector('[data-testid="pose-ready"]')
-  if (element) {
-    ;(element as HTMLElement).style.display = 'none'
+function updateLatencyDisplay(latency: number): void {
+  const el = document.getElementById('pose-latency')
+  if (el) {
+    el.textContent = `${Math.round(latency)}ms`
   }
 }
 
 export function toggleSkeleton(): void {
   state.showSkeleton = !state.showSkeleton
   console.log('[PoseCapture] Skeleton overlay:', state.showSkeleton ? 'ON' : 'OFF')
+}
+
+export function isPoseReady(): boolean {
+  return state.isInitialized
 }
