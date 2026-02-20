@@ -677,14 +677,29 @@ async function init() {
     loadingOverlay.innerHTML = `
       <h2 style="color: #ff6b6b;">Camera Error</h2>
       <p style="margin: 20px; font-size: 16px; max-width: 500px; text-align: center;">${error}</p>
-      <button onclick="location.reload()" style="padding: 15px 30px; font-size: 18px; cursor: pointer; border-radius: 8px; border: none; background: #4CAF50; color: white;">Retry</button>
+      <div style="display: flex; gap: 15px; justify-content: center; margin-top: 30px;">
+        <button id="retry-btn" style="padding: 15px 30px; font-size: 18px; cursor: pointer; border-radius: 8px; border: none; background: #4CAF50; color: white;">Retry</button>
+        <button id="play-without-camera-btn" style="padding: 15px 30px; font-size: 18px; cursor: pointer; border-radius: 8px; border: none; background: #ff9800; color: white;">Play Without Camera</button>
+      </div>
     `
     
-    console.log('[Init] Continuing without pose capture...')
-    setTimeout(() => {
-      loadingOverlay.remove()
-      transitionTo(GameState.MENU)
-    }, 2000)
+    const retryBtn = document.getElementById('retry-btn')
+    const playWithoutCameraBtn = document.getElementById('play-without-camera-btn')
+    
+    if (retryBtn) {
+      retryBtn.addEventListener('click', () => {
+        console.log('[Init] User clicked Retry')
+        location.reload()
+      })
+    }
+    
+    if (playWithoutCameraBtn) {
+      playWithoutCameraBtn.addEventListener('click', () => {
+        console.log('[Init] User clicked Play Without Camera - continuing without pose capture...')
+        loadingOverlay.remove()
+        transitionTo(GameState.MENU)
+      })
+    }
   }
 
   console.log('[Init] ========== INITIALIZATION COMPLETE ==========')
