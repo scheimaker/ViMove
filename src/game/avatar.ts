@@ -233,9 +233,15 @@ function applyPoseToSkeleton(): void {
   }
   
   // Apply rotations
-  if (leftUpperArm) {
-    const dir = currentPose.leftElbow.clone().sub(currentPose.leftShoulder).normalize()
-    applyRotationToBone(leftUpperArm, dir, 'leftArm')
+  const leftDir = leftUpperArm ? currentPose.leftElbow.clone().sub(currentPose.leftShoulder).normalize() : null
+  const rightDir = rightUpperArm ? currentPose.rightElbow.clone().sub(currentPose.rightShoulder).normalize() : null
+  
+  if (Math.random() < 0.01) {
+    console.log('[Avatar] Direction leftArm:', leftDir?.x?.toFixed(2), leftDir?.y?.toFixed(2))
+  }
+  
+  if (leftUpperArm && leftDir) {
+    applyRotationToBone(leftUpperArm, leftDir, 'leftArm')
   }
   
   if (leftForearm) {
@@ -243,9 +249,8 @@ function applyPoseToSkeleton(): void {
     applyRotationToBone(leftForearm, dir, 'leftForearm')
   }
   
-  if (rightUpperArm) {
-    const dir = currentPose.rightElbow.clone().sub(currentPose.rightShoulder).normalize()
-    applyRotationToBone(rightUpperArm, dir, 'rightArm')
+  if (rightUpperArm && rightDir) {
+    applyRotationToBone(rightUpperArm, rightDir, 'rightArm')
   }
   
   if (rightForearm) {
@@ -258,15 +263,14 @@ function applyPoseToSkeleton(): void {
 ;(applyPoseToSkeleton as any)['logged'] = false
 
 function applyRotationToBone(bone: THREE.Bone, direction: THREE.Vector3, _debugName: string): void {
-  // Get bone's local axis (usually Y is along the bone)
-  const boneAxis = new THREE.Vector3(0, 1, 0)
+  // Calculate angle from default "down" direction to current direction
+  const defaultDir = new THREE.Vector3(0, -1, 0)  // Arm points down by default
   
-  // Calculate target rotation
-  const targetQuat = new THREE.Quaternion()
-  targetQuat.setFromUnitVectors(boneAxis, direction)
+  const quaternion = new THREE.Quaternion()
+  quaternion.setFromUnitVectors(defaultDir, direction.normalize())
   
-  // Smooth interpolation
-  bone.quaternion.slerp(targetQuat, 0.15)
+  // Apply directly, not slerp (slerp was too subtle)
+  bone.quaternion.copy(quaternion)
 }
 
 export function updateAvatarAnimation(deltaTime: number): void {

@@ -157,8 +157,13 @@ renderer.setClearColor(0x000000, 0)
 renderer.setSize(window.innerWidth, window.innerHeight)
 renderer.setPixelRatio(window.devicePixelRatio)
 
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.4)
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.8)
 scene.add(ambientLight)
+
+// Hemisphere light for better model lighting
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.6)
+hemiLight.position.set(0, 20, 0)
+scene.add(hemiLight)
 
 const keyLight = new THREE.DirectionalLight(0xffffff, 0.8)
 keyLight.position.set(0, 10, 10)
@@ -542,8 +547,6 @@ function updateBladeTrailFromPose(): void {
     }
   }
 
-  if (leftBlade) leftBlade.visible = false
-  if (rightBlade) rightBlade.visible = false
 }
 
 function render() {
