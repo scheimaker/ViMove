@@ -139,7 +139,7 @@ export function initAvatar(scene: THREE.Scene): Promise<void> {
 
 // Update avatar from pose
 export function updateAvatar(landmarks: NormalizedLandmark[] | null): void {
-  if (!landmarks || !girlModel || !skeleton) return
+  if (!landmarks || landmarks.length < 33 || !girlModel || !skeleton) return
   
   // MediaPipe indices
   const LEFT_SHOULDER = 11
@@ -150,11 +150,11 @@ export function updateAvatar(landmarks: NormalizedLandmark[] | null): void {
   const RIGHT_WRIST = 16
   
   // Convert landmarks to 3D positions
-  const toPos = (lm: NormalizedLandmark): THREE.Vector3 => {
+  const toPos = (lm: NormalizedLandmark | undefined): THREE.Vector3 => {
     return new THREE.Vector3(
-      (lm.x - 0.5) * 3,
-      (0.5 - lm.y) * 3,
-      -lm.z * 2
+      (lm?.x ?? 0.5 - 0.5) * 3,
+      (0.5 - (lm?.y ?? 0.5)) * 3,
+      -(lm?.z ?? 0) * 2
     )
   }
   

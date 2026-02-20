@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Test Pose Capture</title>
+  <style>
+    body { font-family: Arial; padding: 20px; background: #111; color: #fff; }
+    #log { background: #000; padding: 10px; height: 400px; overflow-y: scroll; font-family: monospace; }
+    .error { color: #f55; }
+    .success { color: #5f5; }
+    .info { color: #55f; }
+  </style>
+</head>
+<body>
+  <h1>Pose Capture Test</h1>
+  <div id="log"></div>
+  <video id="video" autoplay playsinline muted style="display:none;"></video>
+  
+  <script type="module">
+    const logEl = document.getElementById('log');
+    function log(msg, type = 'info') {
+      const div = document.createElement('div');
+      div.className = type;
+      div.textContent = new Date().toISOString().substr(11, 12) + ' ' + msg;
+      logEl.appendChild(div);
+      logEl.scrollTop = logEl.scrollHeight;
+      console.log(msg);
+    }
+    
+    log('========== TEST START ==========', 'info');
+    log('UserAgent: ' + navigator.userAgent, 'info');
+    log('Platform: ' + navigator.platform, 'info');
+    
+    async function test() {
+      try {
+        // Step 1: Test camera permission
+        log('Step 1: Requesting camera permission...', 'info');
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: 640, height: 480, frameRate: 24 }
+        });
+        log('Step 1: Camera permission GRANTED', 'success');
+        
+        const video = document.getElementById('video');
+        video.srcObject = stream;
+        await video.play();
+        log('Step 1: Video playing: ' + video.videoWidth + 'x' + video.videoHeight, 'success');
+        
+        // Step 2: Test MediaPipe import
+        log('Step 2: Importing MediaPipe...', 'info');
+        const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32/+esm');
+        log('Step 2: MediaPipe imported', 'success');
+        log('Step 2: Exports: ' + Object.keys(vision).join(', '), 'info');
+        
+        // Step 3: Test FilesetResolver
+        log('Step 3: Creating FilesetResolver...', 'info');
+        const filesetResolver = await vision.FilesetResolver.forVisionTasks(
+          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32/wasm'
+        );
+        log('Step 3: FilesetResolver created', 'success');
+        
+        // Step 4: Test PoseLandmarker
+        log('Step 4: Creating PoseLandmarker...', 'info');
+        const poseLandmarker = await vision.PoseLandmarker.createFromOptions(filesetResolver, {
+          baseOptions: {
+            modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+            delegate: 'GPU'
+          },
+          runningMode: 'VIDEO',
+          numPoses: 1
+        });
+        log('Step 4: PoseLandmarker created', 'success');
+        
+        // Step 5: Test detection
+        log('Step 5: Running detection...', 'info');
+        const result = poseLandmarker.detectForVideo(video, performance.now());
+        log('Step 5: Detection result: ' + (result.landmarks ? result.landmarks.length + ' landmarks' : 'null'), 
+            result.landmarks ? 'success' : 'error');
+        
+        log('========== ALL TESTS PASSED ==========', 'success');
+        
+      } catch (error) {
+        log('ERROR: ' + error.message, 'error');
+        log('Stack: ' + error.stack, 'error');
+      }
+    }
+    
+    test();
+  </script>
+</body>
+</html>

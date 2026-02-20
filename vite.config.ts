@@ -4,8 +4,11 @@ import basicSsl from '@vitejs/plugin-basic-ssl'
 export default defineConfig({
   plugins: [basicSsl()],
   server: {
-    port: 5173,
+    port: 5174,
     host: true,
+    headers: {
+      'Cache-Control': 'no-store',
+    },
   },
   build: {
     target: 'ES2020',

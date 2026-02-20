@@ -185,9 +185,15 @@ function startDetectionLoop(): void {
     const timestamp = Date.now()
 
     try {
+      if (state.video.readyState < 2) {
+        // Video not ready yet
+        requestAnimationFrame(detect)
+        return
+      }
+      
       const result = state.poseLandmarker.detectForVideo(state.video, startTime)
 
-      if (result.landmarks && result.landmarks.length > 0) {
+      if (result && result.landmarks && result.landmarks.length > 0) {
         const landmarks = result.landmarks[0]
         const worldLandmarks = result.worldLandmarks?.[0] || []
 
@@ -217,6 +223,7 @@ function startDetectionLoop(): void {
       updateLatencyDisplay(latency)
     } catch (error) {
       console.error('[PoseCapture] Detection error:', error)
+      // Don't stop the loop - keep trying
     }
 
     requestAnimationFrame(detect)

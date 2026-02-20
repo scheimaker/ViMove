@@ -1,5 +1,7 @@
 import type { PoseData, PoseBufferState } from './types'
 
+console.log('[PoseBuffer] ========== MODULE LOADING ==========')
+
 const STALE_THRESHOLD_MS = 500
 
 class PoseBuffer {
@@ -10,13 +12,9 @@ class PoseBuffer {
   }
 
   update(data: PoseData): void {
-    console.log('[PoseBuffer] Received pose data, confidence:', data.confidence, 'landmarks:', data.landmarks?.length)
-    
     this.state.current = data
     this.state.lastUpdate = Date.now()
     this.state.isTracking = data.confidence > 0.3
-    
-    console.log('[PoseBuffer] isTracking:', this.state.isTracking)
   }
 
   getLatest(): PoseData | null {
@@ -48,3 +46,4 @@ class PoseBuffer {
 }
 
 export const poseBuffer = new PoseBuffer()
+console.log('[PoseBuffer] ========== MODULE LOADED ==========')

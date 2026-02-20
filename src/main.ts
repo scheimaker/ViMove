@@ -483,10 +483,10 @@ function updateBladeTrailFromPose(): void {
   const LEFT_WRIST = 15
   const RIGHT_WRIST = 16
 
-  const leftFinger = pose.landmarks[LEFT_INDEX_FINGER]
-  const rightFinger = pose.landmarks[RIGHT_INDEX_FINGER]
-  const leftWrist = pose.landmarks[LEFT_WRIST]
-  const rightWrist = pose.landmarks[RIGHT_WRIST]
+  const leftFinger = pose.landmarks?.[LEFT_INDEX_FINGER]
+  const rightFinger = pose.landmarks?.[RIGHT_INDEX_FINGER]
+  const leftWrist = pose.landmarks?.[LEFT_WRIST]
+  const rightWrist = pose.landmarks?.[RIGHT_WRIST]
 
   let leftVisible = false
   let rightVisible = false

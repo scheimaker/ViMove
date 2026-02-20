@@ -1,3 +1,5 @@
+console.log('[MotionDetector] ========== MODULE LOADING ==========')
+
 import { poseBuffer } from './pose-buffer'
 import type { SwipeEvent, Vector2D, WristHistory, CalibrationData, NormalizedLandmark } from './types'
 
