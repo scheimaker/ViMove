@@ -1,9 +1,16 @@
+console.log('[PoseCapture] Module loading...')
+
 import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision'
 import type { NormalizedLandmark } from './types'
 import { poseBuffer } from './pose-buffer'
 
+console.log('[PoseCapture] Imports complete')
+
 const MODEL_PATH = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'
 const WASM_PATH = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm'
+
+console.log('[PoseCapture] Constants defined - MODEL_PATH:', MODEL_PATH)
+console.log('[PoseCapture] Constants defined - WASM_PATH:', WASM_PATH)
 
 interface PoseCaptureState {
   video: HTMLVideoElement | null
@@ -37,10 +44,21 @@ const POSE_CONNECTIONS = [
 ]
 
 export async function initPoseCapture(): Promise<void> {
+  // VERY FIRST LOG - before anything else
+  console.log('[PoseCapture] ========== INIT POSE CAPTURE CALLED ==========')
+  console.log('[PoseCapture] Date:', new Date().toISOString())
+  console.log('[PoseCapture] Navigator.userAgent:', navigator.userAgent)
+  
   try {
-    console.log('[PoseCapture] Initializing MediaPipe...')
-
+    console.log('[PoseCapture] About to load MediaPipe...')
+    console.log('[PoseCapture] WASM_PATH:', WASM_PATH)
+    console.log('[PoseCapture] MODEL_PATH:', MODEL_PATH)
+    
+    console.log('[PoseCapture] Calling FilesetResolver.forVisionTasks...')
     const vision = await FilesetResolver.forVisionTasks(WASM_PATH)
+    console.log('[PoseCapture] FilesetResolver ready')
+    
+    console.log('[PoseCapture] Creating PoseLandmarker...')
     state.poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
       baseOptions: {
         modelAssetPath: MODEL_PATH,
@@ -52,22 +70,30 @@ export async function initPoseCapture(): Promise<void> {
 
     console.log('[PoseCapture] MediaPipe initialized')
 
+    console.log('[PoseCapture] Looking for DOM elements...')
     state.video = document.getElementById('camera-feed') as HTMLVideoElement
     state.canvas = document.getElementById('pose-overlay') as HTMLCanvasElement
     state.ctx = state.canvas.getContext('2d')
+
+    console.log('[PoseCapture] DOM elements found - video:', !!state.video, 'canvas:', !!state.canvas, 'ctx:', !!state.ctx)
 
     if (!state.video || !state.canvas || !state.ctx) {
       throw new Error('Required DOM elements not found')
     }
 
+    console.log('[PoseCapture] Requesting camera access...')
     await requestCamera()
 
     state.isInitialized = true
+    console.log('[PoseCapture] State marked as initialized')
+    
+    console.log('[PoseCapture] Starting detection loop...')
     startDetectionLoop()
 
     console.log('[PoseCapture] Initialization complete')
   } catch (error) {
     console.error('[PoseCapture] Initialization failed:', error)
+    console.error('[PoseCapture] Error stack:', error instanceof Error ? error.stack : 'no stack')
     showError('Failed to initialize pose tracking. Please refresh the page.')
     throw error
   }
